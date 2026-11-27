@@ -118,6 +118,37 @@ input[type=date],input[type=time],input[type=month]{min-width:0;font-size:15px;p
 @keyframes brilho{to{background-position:-200% 0}}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}100%{box-shadow:0 0 0 16px rgba(220,38,38,0)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== Ponto eletrônico ===== */
+.top{gap:8px}
+.pt-btn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 13px 0 10px;border:0;border-radius:999px;background:linear-gradient(135deg,#10b981,#047857);color:#fff;font-weight:800;font-size:14px;cursor:pointer;flex:0 0 auto;box-shadow:0 8px 16px -8px rgba(4,120,87,.85)}
+.pt-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pt-btn:active{transform:scale(.96)}
+.pt-btn i{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#f59e0b;border:2px solid #fff}
+.pt-cab{display:flex;align-items:center;gap:12px;margin-bottom:10px}.pt-cab h2{margin:0}
+.pt-hero{position:relative;overflow:hidden;color:#fff;border-radius:28px;padding:20px 18px 18px;background:linear-gradient(155deg,#064e3b 0%,#047857 55%,#10b981 100%);box-shadow:0 22px 40px -22px rgba(4,120,87,.9)}
+.pt-hero::after{content:"";position:absolute;right:-50px;top:-60px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.09);pointer-events:none}
+.pt-ext{font-weight:600;opacity:.92;font-size:14px}
+.pt-hora{font-size:56px;font-weight:800;letter-spacing:-.045em;line-height:1.05;font-variant-numeric:tabular-nums}
+.pt-go{position:relative;margin-top:14px;width:100%;min-height:64px;border:0;border-radius:20px;background:#fff;color:#047857;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 14px 26px -14px rgba(0,0,0,.55);z-index:1}
+.pt-go svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pt-go:active{transform:scale(.98)}.pt-go:disabled{background:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.pt-pills{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
+.pt-pill{flex:1;background:rgba(255,255,255,.16);border-radius:14px;padding:8px 10px;font-size:12px;font-weight:700}.pt-pill b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.pdia{position:relative;aspect-ratio:1;border:0;border-radius:14px;background:transparent;color:var(--tx);padding:0;font-weight:700;font-size:15px}
+.pdia.pv{background:#22c55e;color:#fff}.pdia.pa{background:#fbbf24;color:#422006}.pdia.pr{background:#ef4444;color:#fff}
+.pdia.pb{background:#fff;box-shadow:inset 0 0 0 1.5px #cbd5e1;color:#94a3b8}.pdia.pg{box-shadow:inset 0 0 0 2px #93c5fd;color:var(--az)}.pdia.pn{color:#64748b}
+.pdia.hoje{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.pdia.sel{outline:3px solid var(--tx);outline-offset:1px}
+.pdia::after{position:absolute;right:5px;top:2px;font-size:10px;font-weight:800}.pdia.pv::after{content:"✓"}.pdia.pa::after{content:"!"}.pdia.pr::after{content:"✕"}
+.pt-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 4px 0;font-size:12px;font-weight:700;color:var(--mut)}
+.pt-leg span{display:inline-flex;align-items:center;gap:6px}.pt-leg i{width:14px;height:14px;border-radius:5px;display:inline-block}
+.pt-leg .pv{background:#22c55e}.pt-leg .pa{background:#fbbf24}.pt-leg .pr{background:#ef4444}.pt-leg .pb{background:#fff;box-shadow:inset 0 0 0 1.5px #cbd5e1}
+.pt-lin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--bd);border-left:6px solid #cbd5e1;margin:8px 0}
+.pt-lin.ok{border-left-color:#22c55e}.pt-lin.am{border-left-color:#fbbf24}.pt-lin.vm{border-left-color:#ef4444}
+.pt-h{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.chip.vd{background:var(--vd2);color:#166534}.chip.am{background:#fef3c7;color:#92400e}.chip.vm{background:#fee2e2;color:#b91c1c}
+.pt-ok{text-align:center}.pt-ok-i{width:76px;height:76px;margin:6px auto 4px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-size:42px;font-weight:800;display:grid;place-items:center}
 </style></head><body>
 <div id="aviso" hidden role="alert"><span id="aviso-t"></span><button id="aviso-x" type="button" aria-label="Fechar aviso">✕</button></div>
 <div id="toast" role="status"></div>
@@ -143,12 +174,13 @@ input[type=date],input[type=time],input[type=month]{min-width:0;font-size:15px;p
  </div>
 </main>
 <main id="app" hidden>
- <header class="top"><img class="marca" src="icon-192.png" alt=""><h1 class="sr">Entrega Fácil</h1><div id="quem"></div><button class="btn peqb" id="b-sair">Sair</button></header>
+ <header class="top"><img class="marca" src="icon-192.png" alt=""><h1 class="sr">Entrega Fácil</h1><div id="quem"></div><button class="pt-btn" id="b-ponto" type="button" aria-label="Ponto eletrônico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>Ponto<i id="pt-dot" hidden></i></button><button class="btn peqb" id="b-sair">Sair</button></header>
  <div id="net" hidden></div>
  <section id="v-agenda" class="view"></section>
  <section id="v-hist" class="view" hidden></section>
  <section id="v-res" class="view" hidden></section>
  <section id="v-cfg" class="view" hidden></section>
+ <section id="v-ponto" class="view" hidden></section>
  <nav class="bar">
   <button data-v="agenda" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3.5"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>Agenda</button>
   <button data-v="hist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>Histórico</button>
@@ -410,8 +442,8 @@ async function excluirEntrega(d) {
 const idb = (() => {
   let aberto;
   const abrir = () => aberto = aberto || new Promise((ok, er) => {
-    const r = indexedDB.open("entrega-facil", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("pend", {keyPath: "id"}); r.result.createObjectStore("cache", {keyPath: "k"}); };
+    const r = indexedDB.open("entrega-facil", 2);
+    r.onupgradeneeded = () => { const db0 = r.result; if (!db0.objectStoreNames.contains("pend")) db0.createObjectStore("pend", {keyPath: "id"}); if (!db0.objectStoreNames.contains("cache")) db0.createObjectStore("cache", {keyPath: "k"}); if (!db0.objectStoreNames.contains("pend_ponto")) db0.createObjectStore("pend_ponto", {keyPath: "id"}); };
     r.onsuccess = () => ok(r.result); r.onerror = () => er(r.error || new Error("IndexedDB indisponível"));
   });
   const tx = async (loja, modo, fn) => { const d = await abrir(); return new Promise((ok, er) => { const t = d.transaction(loja, modo), r = fn(t.objectStore(loja)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => er(t.error); }); };
@@ -446,7 +478,7 @@ async function carregarLista(p) {                  // nuvem; se não houver inte
   return [...srv.filter(d => !pend.some(x => x.id === d.id)), ...extras, ...pend.map(itemParaLista)];
 }
 function atualizarRede() {
-  const el = $("#net"), pend = lista.filter(d => d.pendente), n = pend.length, nErro = pend.filter(d => d.erroEnvio).length, on = navigator.onLine;
+  const el = $("#net"), pend = lista.filter(d => d.pendente), n = pend.length + pontoPendN, nErro = pend.filter(d => d.erroEnvio).length, on = navigator.onLine;
   if (on && !n && !dadosLocais && db) { el.hidden = true; return; }
   el.className = on && !nErro ? "" : "off"; el.hidden = false;
   el.innerHTML = !on ? `<span>📴 Sem internet${n ? ` — ${n} registro(s) guardado(s) no aparelho` : ". Novos registros ficam guardados no aparelho."}</span>`
@@ -493,6 +525,7 @@ async function sincronizar(manual) {
         await idb.put("pend", p).catch(() => {});  // o motivo aparece no cartão; o registro continua guardado
       }
     }
+    try { await sincronizarPonto(manual); } catch {}       // fila do ponto eletrônico
   } finally { sincronizando = false; }
   if (enviados) toast(`${enviados} registro(s) guardado(s) no aparelho foram enviados para a nuvem.`);
   if (falhas && manual) toast("Alguns registros não puderam ser enviados: o motivo aparece em cada cartão.", "err");
@@ -501,12 +534,12 @@ async function sincronizar(manual) {
 let syncAgendado = [];
 function agendarSync() {                           // a conexão "volta" antes de ficar estável: tenta de novo em 0, 3, 10 e 30 segundos
   syncAgendado.forEach(clearTimeout);
-  syncAgendado = [0, 3000, 10000, 30000].map(ms => setTimeout(() => { if (!db) garantirFirebase(); if (lista.some(d => d.pendente)) sincronizar(); }, ms));
+  syncAgendado = [0, 3000, 10000, 30000].map(ms => setTimeout(() => { if (!db) garantirFirebase(); if (temPend()) sincronizar(); }, ms));
 }
 addEventListener("online", () => { atualizarRede(); agendarSync(); });
 addEventListener("offline", atualizarRede);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) agendarSync(); });
-setInterval(() => { if (!db) garantirFirebase(); else if (lista.some(d => d.pendente)) sincronizar(); }, 60000);
+setInterval(() => { if (!db) garantirFirebase(); else if (temPend()) sincronizar(); }, 60000);
 
 // ===================== 5. COMPARTILHAMENTO =====================
 
@@ -810,7 +843,7 @@ function montarAjustes(root) {                     // não faz nenhuma consulta 
   root.querySelector("#aj-sair").onclick = sairDaConta;
 }
 async function sairDaConta() {
-  const n = lista.filter(d => d.pendente).length;
+  const n = lista.filter(d => d.pendente).length + pontoPendN;
   if (n && !await confirmar(`Há ${n} registro(s) guardado(s) só neste aparelho, ainda não enviados à nuvem. Eles continuam guardados e serão enviados quando você entrar de novo com esta conta. Sair mesmo assim?`, "Sair")) return;
   try { await encerrarAdmin(); } catch {}
   if (!auth) { limparSessaoVisual(); mostrar("auth"); return; }     // o app estava aberto só com os dados do aparelho
@@ -844,9 +877,11 @@ function abrirPainel(root) {
     base('<p class="vazio">Carregando funcionários…</p>');
     try {
       const us = await admCarregarUsuarios(forcar); if (!us) return;
-      base('<div class="box"><b>🏭 Base inteligente de oficinas</b><br><span class="mut peq">Estabelecimentos identificados automaticamente pelas entregas.</span><button class="btn pri" id="p-of">Abrir base de oficinas</button></div>' + "<h2>Funcionários</h2>" + (us.map(u => `<div class="box"><b>${esc(u.nome)}</b><br>${esc(u.email)}<br><span class="mut">${esc(u.empresa)}</span><br>
+      base('<div class="box"><b>🕒 Controle de ponto</b> <span id="p-pt-n" class="chip vm" hidden></span><br><span class="mut peq">Calendário por funcionário, folgas e relatório do mês.</span><button class="btn pri" id="p-pt">Abrir controle de ponto</button></div><div class="box"><b>🏭 Base inteligente de oficinas</b><br><span class="mut peq">Estabelecimentos identificados automaticamente pelas entregas.</span><button class="btn pri" id="p-of">Abrir base de oficinas</button></div>' + "<h2>Funcionários</h2>" + (us.map(u => `<div class="box"><b>${esc(u.nome)}</b><br>${esc(u.email)}<br><span class="mut">${esc(u.empresa)}</span><br>
         <span data-c="${esc(u.uid)}" class="mut">contando entregas…</span><button class="btn pri" data-u="${esc(u.uid)}">Ver registros</button></div>`).join("") || '<p class="vazio">Nenhum funcionário.</p>'));
       root.onclick = e => { const b = e.target.closest("[data-u]"); if (b) funcionario(us.find(x => x.uid === b.dataset.u)); };
+      root.querySelector("#p-pt").onclick = () => painelPonto(root, base, falha, () => listaFuncionarios(false));
+      F.getCountFromServer(F.query(F.collection(db, "ponto_just"), F.where("status", "==", "pendente"))).then(r => { const n = r.data().count, el = root.querySelector("#p-pt-n"); if (el && n) { el.textContent = n + " folga(s) pendente(s)"; el.hidden = false; } }).catch(() => {});
       root.querySelector("#p-of").onclick = () => baseOficinas(root, base, falha, () => listaFuncionarios(false));
       us.forEach(u => admContar(u.uid).then(n => { const el = root.querySelector(`[data-c="${u.uid}"]`); if (el && n !== null) el.textContent = `${n} registro(s)`; })
         .catch(() => { const el = root.querySelector(`[data-c="${u.uid}"]`); if (el) el.textContent = "contagem indisponível"; }));
@@ -889,6 +924,7 @@ function desenhar() {
   if (visao === "agenda") redesenhar.agenda = montarAgenda($("#v-agenda"), lista, {onNova: d => abrirNova(perfil, lista, recarregar, d)});
   else if (visao === "hist") historico();
   else if (visao === "res") montarResumo($("#v-res"), lista);
+  else if (visao === "ponto") montarPonto($("#v-ponto"));
   else montarAjustes($("#v-cfg"));
 }
 async function recarregar() { lista = await carregarLista(perfil); desenhar(); atualizarRede(); }
@@ -913,14 +949,14 @@ function historico() {
 }
 
 // Cópia da sessão neste aparelho: permite abrir o app e registrar sem internet (mesmo sem conseguir carregar o Firebase).
-const guardarSessao = p => idb.put("cache", {k: "sessao", v: JSON.stringify({perfil: {uid: p.uid, nome: p.nome, email: p.email, empresa: p.empresa, role: p.role}})}).catch(() => {});
+const guardarSessao = p => idb.put("cache", {k: "sessao", v: JSON.stringify({perfil: {uid: p.uid, nome: p.nome, email: p.email, empresa: p.empresa, role: p.role, criadoMs: criadoMsDe(p)}})}).catch(() => {});
 const lerSessao = async () => { try { const c = await idb.get("cache", "sessao"); return c ? JSON.parse(c.v) : null; } catch { return null; } };
 const atualizarQuem = () => { $("#quem").innerHTML = `<b>${esc(perfil.nome)}</b><small>${esc(perfil.empresa)}</small>`; };
 function abrirApp(p) { perfil = p; atualizarQuem(); pilhaTabs = ["agenda"]; mostrar("app"); }
 const pedirArmazenamentoPersistente = () => { try { navigator.storage?.persist?.(); } catch {} };   // evita que o navegador apague a fila guardada
 async function iniciarLocal() {                    // abre o app só com os dados do aparelho (o Firebase ainda não carregou)
   const ss = await lerSessao(); if (!ss) return false;
-  abrirApp(ss.perfil); lista = await listaLocal(perfil); irPara("agenda"); atualizarRede(); pedirArmazenamentoPersistente(); return true;
+  abrirApp(ss.perfil); lista = await listaLocal(perfil); irPara("agenda"); atualizarRede(); pedirArmazenamentoPersistente(); ptCarregar(true).catch(() => {}); return true;
 }
 async function iniciar(u) {
   const jaNoApp = perfil?.uid === u.uid && !$("#app").hidden;
@@ -937,13 +973,13 @@ async function iniciar(u) {
     }
   }
   if (!p) { toast("Perfil não encontrado. Fale com o administrador.", "err"); await sair(); return; }
-  if (!copia) idb.put("cache", {k: "perfil:" + u.uid, v: JSON.stringify({uid: p.uid, nome: p.nome, email: p.email, empresa: p.empresa, role: p.role})}).catch(() => {});
+  if (!copia) idb.put("cache", {k: "perfil:" + u.uid, v: JSON.stringify({uid: p.uid, nome: p.nome, email: p.email, empresa: p.empresa, role: p.role, criadoMs: criadoMsDe(p)})}).catch(() => {});
   guardarSessao(p);
   const aberto = jaNoApp || !!cp;                  // o app já está na tela?
   if (aberto) { perfil = p; atualizarQuem(); } else abrirApp(p);
   lista = await carregarLista(perfil);             // atualiza pela nuvem (ou mantém a cópia do aparelho, se estiver sem rede)
   if (aberto) desenhar(); else irPara("agenda");
-  atualizarRede(); sincronizar(); pedirArmazenamentoPersistente();
+  atualizarRede(); sincronizar(); pedirArmazenamentoPersistente(); ptCarregar(true).catch(() => {});
 }
 
 
@@ -965,6 +1001,7 @@ $("#b-rec").onclick = () => {
   comEspera($("#b-rec"), async () => { await recuperarSenha(email); toast("Se o e-mail estiver cadastrado, enviamos o link de redefinição."); });
 };
 $("#b-sair").onclick = sairDaConta;
+$("#b-ponto").onclick = () => irPara("ponto");
 document.querySelectorAll(".bar button").forEach(b => b.onclick = () => irPara(b.dataset.v));
 
 // ===================== 8B. BASE INTELIGENTE DE OFICINAS (NOVO) =====================
@@ -1315,10 +1352,487 @@ async function baseOficinas(root, base, falha, voltar) {
   };
 }
 
+// ===================== 8C. PONTO ELETRÔNICO (NOVO) =====================
+// Coleções novas: pontos, ponto_just, ponto_config. As coleções existentes não são tocadas.
+const PT = {
+  LAT: -25.538823, LNG: -49.301483,   // coordenadas da loja
+  RAIO_M: 300,                        // raio (metros) em volta da loja onde o ponto é aceito
+  TOLERANCIA_GPS_M: 100,              // ao raio soma-se a imprecisão lida no GPS do aparelho, limitada a este valor
+  VERDE_ATE: 9 * 60 + 20,             // entrada até 09:20 = verde; depois disso exige justificativa
+  CORTE_ALMOCO: 10 * 60 + 30,         // até 10:30 = entrada; depois = volta do almoço
+  TZ: "America/Sao_Paulo"             // todas as contas de horário usam Brasília, seja qual for o fuso do celular
+};
+// PT-PURE-BEGIN
+const PT_DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const PT_DIAS_LONGO = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const PT_NOME = {entrada: "Entrada", volta: "Volta do almoço"};
+const ptFmtBR = new Intl.DateTimeFormat("en-CA", {timeZone: PT.TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+function brAgora(d = new Date()) {
+  const o = {}; for (const p of ptFmtBR.formatToParts(d)) o[p.type] = p.value;
+  const h = (+o.hour) % 24;
+  return {iso: `${o.year}-${o.month}-${o.day}`, min: h * 60 + (+o.minute), hm: `${p2(h)}:${o.minute}`};
+}
+const dowIso = iso => new Date(iso + "T12:00:00Z").getUTCDay();
+const hmMin = hm => (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5));
+const ptDiaCurto = iso => `${PT_DIAS[dowIso(iso)]}, ${iso.slice(8)}/${iso.slice(5, 7)}`;
+const ptUp = s => s.charAt(0).toUpperCase() + s.slice(1);
+const ptDiaLongo = iso => `${PT_DIAS_LONGO[dowIso(iso)]}, ${+iso.slice(8)} de ${MESES[+iso.slice(5, 7) - 1].toLowerCase()}`;
+const ptDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+const ptTipoAgora = (b, dow) => (dow === 6 || b.min <= PT.CORTE_ALMOCO) ? "entrada" : "volta";   // sábado: só entrada
+const ptAtrasado = (tipo, min) => tipo === "entrada" && min > PT.VERDE_ATE;
+const ptEmDate = (iso, hm) => new Date(`${iso}T${hm}:00-03:00`);
+const criadoMsDe = p => p?.criadoMs ?? (p?.createdAt?.toDate ? p.createdAt.toDate().getTime() : null);
+function ptInicioEfetivo(cfgInicio, registros, criadoMs) {      // dias antes disso não contam como falta
+  let i = cfgInicio || null;
+  if (!i) { const ds = registros.map(x => x.data).filter(Boolean).sort(); i = ds[0] || brAgora().iso; }
+  if (criadoMs) { const c = brAgora(new Date(criadoMs)).iso; if (c > i) i = c; }
+  return i;
+}
+// Situação de um dia. cor: pv verde · pa amarelo · pr vermelho · pb branco (folga/domingo/feriado) · pg em andamento · pn sem cobrança
+function ptStatusDia(iso, pontos, just, ctx) {
+  if (iso < ctx.inicio) return {cor: "pn", rot: "Antes do início do controle", itens: []};
+  const dow = dowIso(iso), P = pontos.filter(x => x.data === iso), J = just.filter(x => x.data === iso);
+  const jf = J.find(x => x.alvo === "folga"), semExp = dow === 0 || ctx.feriados.has(iso);
+  const alvos = ["entrada", "volta"].filter(a => (!semExp && (a === "entrada" || dow !== 6)) || P.some(x => x.tipo === a));
+  const itens = alvos.map(alvo => {
+    const p = P.find(x => x.tipo === alvo), j = J.find(x => x.alvo === alvo), exigido = !semExp && (alvo === "entrada" || dow !== 6);
+    let est;
+    if (p) est = (exigido && (p.atrasado || p.semLocal)) ? (j ? "just" : "sem_just") : "ok";
+    else est = j ? "just" : (exigido ? "falta" : "livre");
+    return {alvo, p, j, est};
+  });
+  if (semExp) return {cor: "pb", rot: dow === 0 ? "Domingo" : "Feriado / sem expediente", itens, folga: jf};
+  if (jf && jf.status === "aprovada") return {cor: "pb", rot: "Folga aprovada", itens, folga: jf};
+  if (jf && jf.status === "pendente" && !P.length) return {cor: "pr", rot: "Folga aguardando aprovação", itens, folga: jf};
+  const passado = iso < ctx.hojeIso, hoje = iso === ctx.hojeIso;
+  if (itens.some(i => i.est === "sem_just")) return {cor: "pr", rot: "Atraso sem justificativa", itens, folga: jf};
+  if (passado && itens.some(i => i.est === "falta")) return {cor: "pr", rot: itens.every(i => i.est === "falta") ? "Sem registro de ponto" : "Registro incompleto", itens, folga: jf};
+  if (itens.some(i => i.est === "falta")) return {cor: hoje ? "pg" : "pn", rot: hoje ? "Em andamento" : "", itens, folga: jf};
+  if (itens.some(i => i.est === "just")) return {cor: "pa", rot: "Com justificativa", itens, folga: jf};
+  return {cor: "pv", rot: "Em dia", itens, folga: jf};
+}
+function ptResumoMes(mes, pontos, just, ctx) {
+  const [y, m] = mes.split("-").map(Number), n = new Date(y, m, 0).getDate(), r = {pv: 0, pa: 0, pr: 0, pb: 0, atrasos: 0, dias: []};
+  for (let d = 1; d <= n; d++) {
+    const iso = `${mes}-${p2(d)}`; if (iso > ctx.hojeIso) break;
+    const s = ptStatusDia(iso, pontos, just, ctx); r.dias.push({iso, ...s}); if (s.cor in r) r[s.cor]++;
+  }
+  r.atrasos = pontos.filter(p => (p.data || "").startsWith(mes) && p.tipo === "entrada" && p.atrasado && p.origem !== "admin").length;
+  return r;
+}
+// PT-PURE-END
+
+let pt = {pontos: [], just: [], cfg: {}, feriados: new Set(), carregadoEm: 0, offline: false, erro: ""};
+let pontoPendN = 0, ptTimer = null, ptUI = null, ptRedesenhar = null;
+const PT_ICONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>';
+const PT_MOTIVOS = ["Esqueci de bater o ponto", "Problema no celular / GPS", "Atraso justificado", "Autorizado pelo gestor", "Consulta ou exame médico", "Outro"];
+const PT_MOTIVOS_FOLGA = ["Folga de escala", "Compensação de horas", "Consulta ou exame médico", "Outro"];
+const ptOpts = (l, sel) => l.map(x => `<option${x === sel ? " selected" : ""}>${esc(x)}</option>`).join("");
+const ptInicioUsuario = () => ptInicioEfetivo(pt.cfg?.inicio, [...pt.pontos, ...pt.just], criadoMsDe(perfil));
+const ptCtxUsuario = () => { const b = brAgora(); return {hojeIso: b.iso, agoraMin: b.min, inicio: ptInicioUsuario(), feriados: pt.feriados}; };
+const temPend = () => lista.some(d => d.pendente) || pontoPendN > 0;
+const ptRedesenharSeAberto = () => { if (visao === "ponto" && ptRedesenhar) ptRedesenhar(); };
+
+// ----- fila offline do ponto (loja "pend_ponto" do IndexedDB) -----
+const ptPendTodos = async uid => { try { return (await idb.todos("pend_ponto")).filter(p => p.uid === uid); } catch { return []; } };
+async function ptContarPend() { pontoPendN = perfil ? (await ptPendTodos(perfil.uid)).length : 0; }
+function ptMesclar(srv, pend) {
+  const ids = new Set(srv.pontos.map(x => x.id)), idj = new Set(srv.just.map(x => x.id)), pontos = [...srv.pontos], just = [...srv.just];
+  for (const p of pend) {
+    if (p.ponto && !ids.has(p.ponto.id)) pontos.push({...p.ponto, pendente: true, erroEnvio: p.erro || null});
+    if (p.just && !idj.has(p.just.id)) just.push({...p.just, pendente: true, erroEnvio: p.erro || null});
+  }
+  return {pontos, just};
+}
+async function ptCarregar(forcar) {
+  if (!perfil) return;
+  if (!forcar && Date.now() - pt.carregadoEm < 20000) return;
+  const uid = perfil.uid; let srv; pt.erro = ""; pt.offline = false;
+  try {
+    if (!db || !(await temInternet(2500))) throw Object.assign(new Error("offline"), {rede: true});
+    const [a, b, c] = await comTempo(Promise.all([
+      F.getDocs(F.query(F.collection(db, "pontos"), F.where("userId", "==", uid))),
+      F.getDocs(F.query(F.collection(db, "ponto_just"), F.where("userId", "==", uid))),
+      F.getDoc(F.doc(db, "ponto_config", "geral")).then(s => s.exists() ? s.data() : {}).catch(() => ({}))
+    ]), 12000, "Tempo esgotado ao carregar o ponto.");
+    srv = {pontos: mapear(a), just: mapear(b), cfg: c};
+    idb.put("cache", {k: "pt:" + uid, v: paraJson(srv)}).catch(() => {});
+  } catch (e) {
+    if (ehRede(e)) pt.offline = true; else pt.erro = msgErro(e);
+    const c = await idb.get("cache", "pt:" + uid).catch(() => null); srv = c ? deJson(c.v) : {pontos: [], just: [], cfg: {}};
+  }
+  const pend = await ptPendTodos(uid); pontoPendN = pend.length;
+  const m = ptMesclar(srv, pend);
+  pt.pontos = m.pontos; pt.just = m.just; pt.cfg = srv.cfg || {}; pt.feriados = new Set(pt.cfg.feriados || []); pt.carregadoEm = Date.now();
+  atualizarRede(); ptAtualizarDot();
+}
+async function ptRecarregar() { await ptCarregar(true); ptRedesenharSeAberto(); }
+function ptAtualizarDot() {                         // bolinha no botão "Ponto": falta registrar o ponto de agora
+  const d = $("#pt-dot"); if (!d) return;
+  if (!perfil || !pt.carregadoEm) { d.hidden = true; return; }
+  const b = brAgora(), dow = dowIso(b.iso); let falta = false;
+  if (dow !== 0 && !pt.feriados.has(b.iso) && b.iso >= ptInicioUsuario()) {
+    const folga = pt.just.some(j => j.data === b.iso && j.alvo === "folga" && j.status !== "recusada");
+    falta = !folga && !pt.pontos.some(x => x.data === b.iso && x.tipo === ptTipoAgora(b, dow));
+  }
+  d.hidden = !falta;
+}
+async function ptGravar(reg) {                      // ponto + justificativa na mesma gravação (tudo ou nada)
+  exigir(); const b = F.writeBatch(db);
+  if (reg.just) { const {id, ...d} = reg.just; b.set(F.doc(db, "ponto_just", id), {...d, criadoEm: F.serverTimestamp()}); }
+  if (reg.ponto) { const {id, ...d} = reg.ponto; b.set(F.doc(db, "pontos", id), {...d, criadoEm: F.serverTimestamp()}); }
+  await comTempo(b.commit(), 15000, "Tempo esgotado: o registro NÃO foi confirmado na nuvem.");
+}
+async function ptSalvarReg(reg) {                   // nuvem, ou (sem internet) fila do aparelho com a hora do celular
+  let local = !(await temInternet());
+  if (!local) {
+    try { await ptGravar(reg); }
+    catch (x) {
+      if (ehRede(x)) local = true;
+      else if (x?.code === "permission-denied" && reg.ponto?.origem === "online") {   // relógio do celular fora do prazo do servidor: tenta como registro com a hora do aparelho
+        reg.ponto.origem = "offline";
+        try { await ptGravar(reg); } catch (y) { if (ehRede(y)) local = true; else throw y; }
+      } else throw x;
+    }
+  }
+  if (local) {
+    if (reg.ponto) reg.ponto.origem = "offline";
+    try { await idb.put("pend_ponto", reg); } catch { throw new Error("Sem internet e não foi possível guardar no aparelho (armazenamento indisponível)."); }
+  }
+  const marca = local ? {pendente: true} : {};
+  if (reg.ponto) pt.pontos.push({...reg.ponto, ...marca});
+  if (reg.just) pt.just.push({...reg.just, ...marca});
+  await ptContarPend(); ptAtualizarDot(); atualizarRede();
+  return {local};
+}
+async function ptEnviar(p) {
+  try { await ptGravar(p); }
+  catch (e) {                                       // se já tinha chegado antes, regravar é "atualização" (negada): confirma e considera enviado
+    if (e?.code === "permission-denied") {
+      const alvo = p.ponto ? ["pontos", p.ponto.id] : ["ponto_just", p.just.id];
+      const s = await F.getDoc(F.doc(db, ...alvo)).catch(() => null);
+      if (s?.exists() && s.data().userId === p.uid) return;
+    }
+    throw e;
+  }
+}
+async function sincronizarPonto(manual) {
+  if (!perfil || !db || !auth?.currentUser) return;
+  let env = 0;
+  for (const p of (await ptPendTodos(perfil.uid)).sort((a, b) => a.queuedAt - b.queuedAt)) {
+    if (!manual && p.prox && p.prox > Date.now()) continue;
+    try { await ptEnviar(p); await idb.del("pend_ponto", p.id); env++; }
+    catch (e) {
+      if (ehRede(e)) break;
+      p.tentativas = (p.tentativas || 0) + 1; p.erro = msgErro(e); p.prox = Date.now() + Math.min(1800000, 30000 * 2 ** p.tentativas);
+      await idb.put("pend_ponto", p).catch(() => {});
+    }
+  }
+  await ptContarPend();
+  if (env) { toast(`${env} registro(s) de ponto guardado(s) no aparelho foram enviados para a nuvem.`); await ptRecarregar(); } else atualizarRede();
+}
+
+// ----- localização -----
+function ptGps() {
+  if (!navigator.geolocation) return Promise.reject(Object.assign(new Error("Este navegador não oferece localização."), {gps: 2}));
+  const um = (alta, to, idade) => new Promise((ok, er) => navigator.geolocation.getCurrentPosition(
+    p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy)}),
+    e => er(Object.assign(new Error(gpsMsgErro(e.code)), {gps: e.code})), {enableHighAccuracy: alta, timeout: to, maximumAge: idade}));
+  return um(true, 15000, 0).catch(e => e.gps === 1 ? Promise.reject(e) : um(false, 10000, 30000));   // se o GPS preciso demorar, aceita a localização aproximada
+}
+
+// ----- registrar ponto -----
+async function ptRegistrar() {
+  if (!perfil) return;
+  const b0 = brAgora(), tipo0 = ptTipoAgora(b0, dowIso(b0.iso)), nome0 = tipo0 === "entrada" ? "entrada" : "volta do almoço";
+  if (pt.pontos.some(x => x.data === b0.iso && x.tipo === tipo0)) { toast(`Você já registrou a ${nome0} hoje.`, "warn"); return; }
+  const s = abrirModal(""); let loc = null, semLocal = false;
+  const cab = `<h2>Registrar ${nome0}</h2>`;
+  const tela = html => { if (s.isConnected) s.innerHTML = cab + html; };
+  s.onclick = ev => {
+    const a = ev.target.closest("[data-x],[data-r],[data-sl],[data-ok]"); if (!a) return;
+    if ("x" in a.dataset) fecharModal();
+    else if ("r" in a.dataset) { semLocal = false; localizar(); }
+    else if ("sl" in a.dataset) { semLocal = true; loc = null; concluir(null); }
+    else if ("ok" in a.dataset) concluir({motivo: s.querySelector("#j-m").value, texto: s.querySelector("#j-t").value.trim().slice(0, 300)});
+  };
+  async function localizar() {
+    tela('<p class="gps">📍 Conferindo sua localização…</p><button class="btn" data-x>Cancelar</button>');
+    try { loc = await ptGps(); } catch (e) {
+      if (!s.isConnected) return;
+      tela(`<p class="aviso ro"><b>${esc(e.message)}</b></p><button class="btn pri" data-r>Tentar de novo</button>`
+        + (e.gps === 1 ? "" : '<button class="btn" data-sl>Registrar sem localização (exige justificativa)</button>') + '<button class="btn" data-x>Fechar</button>');
+      return;
+    }
+    if (!s.isConnected) return;
+    loc.dist = Math.round(ofDist(loc.lat, loc.lng, PT.LAT, PT.LNG));
+    if (loc.dist > PT.RAIO_M + Math.min(loc.acc, PT.TOLERANCIA_GPS_M)) {
+      tela(`<p class="aviso ro"><b>Você está a ${ptDist(loc.dist)} da loja.</b> O ponto só registra dentro de ${PT.RAIO_M} m da loja (GPS ±${loc.acc} m).</p><button class="btn pri" data-r>Tentar de novo</button><button class="btn" data-x>Fechar</button>`);
+      return;
+    }
+    concluir(null);
+  }
+  async function concluir(just) {
+    if (!s.isConnected) return;
+    const agora = new Date(), b = brAgora(agora), tipo = ptTipoAgora(b, dowIso(b.iso)), nome = tipo === "entrada" ? "Entrada" : "Volta do almoço";
+    if (pt.pontos.some(x => x.data === b.iso && x.tipo === tipo)) { tela(`<p class="aviso">Você já registrou a ${nome.toLowerCase()} hoje.</p><button class="btn" data-x>Fechar</button>`); return; }
+    const atras = ptAtrasado(tipo, b.min), exige = atras || semLocal, jaTem = pt.just.some(j => j.data === b.iso && j.alvo === tipo);
+    if (exige && !jaTem && !just) {
+      tela(`<p class="aviso">${semLocal ? "Sem localização: o ponto precisa de justificativa e o dia fica amarelo." : `Entrada às ${b.hm}, depois das ${p2(Math.floor(PT.VERDE_ATE / 60))}:${p2(PT.VERDE_ATE % 60)}. Justifique para registrar (o dia fica amarelo).`}</p>
+        <label>Motivo<select id="j-m">${ptOpts(PT_MOTIVOS, semLocal ? "Problema no celular / GPS" : "Atraso justificado")}</select></label>
+        <label>Detalhe (opcional)${campoMic('<textarea id="j-t" rows="2" placeholder="Escreva ou fale…"></textarea>', "j-t", "frase")}</label>
+        <button class="btn pri" data-ok>Registrar com justificativa</button><button class="btn" data-x>Cancelar</button>`);
+      ligarMics(s); return;
+    }
+    tela('<p class="gps">⏳ Registrando…</p>');
+    const id = `${perfil.uid}_${b.iso}_${tipo}`;
+    const ponto = {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, tipo, hora: b.hm, batidoEm: agora, origem: "online", atrasado: atras, semLocal, exigeJust: exige,
+      ...(loc ? {lat: loc.lat, lng: loc.lng, acc: loc.acc, distM: loc.dist} : {})};
+    const jd = (just && !jaTem) ? {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, alvo: tipo, motivo: just.motivo, texto: just.texto || "", status: "justificado", deviceEm: agora} : null;
+    let r;
+    try { r = await ptSalvarReg({id: "p_" + id, uid: perfil.uid, ponto, just: jd, queuedAt: Date.now()}); }
+    catch (x) { tela(`<p class="aviso ro"><b>Não foi possível registrar:</b> ${esc(msgErro(x))} Confira a data e hora do celular e tente de novo.</p><button class="btn pri" data-r>Tentar de novo</button><button class="btn" data-x>Fechar</button>`); return; }
+    try { navigator.vibrate?.(r.local ? [30, 60, 30] : 40); } catch {}
+    tela(`<div class="pt-ok"><div class="pt-ok-i">✓</div><h2>${nome} registrada</h2><p><b>${b.hm}</b> · ${loc ? `a ${ptDist(loc.dist)} da loja` : "sem localização"}</p>
+      ${r.local ? `<p class="aviso">📴 Sem internet: o ponto ficou guardado no aparelho com a hora ${b.hm} e será enviado sozinho quando a conexão voltar.</p>` : ""}
+      ${atras ? '<p class="aviso">Justificativa registrada: este dia fica amarelo.</p>' : ""}</div><button class="btn pri" data-x>Fechar</button>`);
+    ptRedesenharSeAberto();
+  }
+  localizar();
+}
+
+// ----- justificar / pedir folga -----
+function ptOpcoesJust(iso) {
+  const b = brAgora(), dow = dowIso(iso), P = pt.pontos.filter(x => x.data === iso), J = pt.just.filter(x => x.data === iso), out = [];
+  const semExp = dow === 0 || pt.feriados.has(iso), ini = ptInicioUsuario();
+  const precisa = a => { const p = P.find(x => x.tipo === a), j = J.find(x => x.alvo === a); return !j && (!p || p.atrasado || p.semLocal); };
+  if (!semExp && iso <= b.iso && iso >= ini) {
+    if (precisa("entrada")) out.push(["entrada", "Entrada"]);
+    if (dow !== 6 && precisa("volta") && (iso < b.iso || b.min > PT.CORTE_ALMOCO)) out.push(["volta", "Volta do almoço"]);
+  }
+  if (!semExp && !P.length && !J.some(x => x.alvo === "folga")) out.push(["folga", "Folga (não vou trabalhar)"]);
+  return out;
+}
+function ptAbrirJust(iso) {
+  const ops = ptOpcoesJust(iso); if (!ops.length) { toast("Não há nada para justificar neste dia.", "warn"); return; }
+  const s = abrirModal("");
+  s.innerHTML = `<h2>Justificar · ${esc(ptDiaCurto(iso))}</h2>
+    <label>O que justificar<select id="j-a">${ops.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join("")}</select></label>
+    <label>Motivo<select id="j-m"></select></label><p class="aviso" id="j-f" hidden>A folga fica vermelha até o administrador aprovar.</p>
+    <label>Detalhe (opcional)${campoMic('<textarea id="j-t" rows="2" placeholder="Escreva ou fale…"></textarea>', "j-t", "frase")}</label>
+    <p class="err" id="j-e"></p><button class="btn pri" id="j-ok">Enviar</button><button class="btn" id="j-x">Cancelar</button>`;
+  const A = s.querySelector("#j-a"), M = s.querySelector("#j-m");
+  const troca = () => { M.innerHTML = ptOpts(A.value === "folga" ? PT_MOTIVOS_FOLGA : PT_MOTIVOS, A.value === "folga" ? "Folga de escala" : "Esqueci de bater o ponto"); s.querySelector("#j-f").hidden = A.value !== "folga"; };
+  A.onchange = troca; troca(); ligarMics(s);
+  s.querySelector("#j-x").onclick = fecharModal;
+  s.querySelector("#j-ok").onclick = async () => {
+    const btn = s.querySelector("#j-ok"), er = s.querySelector("#j-e"), alvo = A.value; btn.disabled = true; btn.textContent = "Enviando…"; er.textContent = "";
+    try {
+      const id = `${perfil.uid}_${iso}_${alvo}`;
+      if (pt.just.some(x => x.id === id)) throw new Error("Este dia já tem essa justificativa.");
+      const just = {id, userId: perfil.uid, userNome: perfil.nome, data: iso, alvo, motivo: M.value, texto: s.querySelector("#j-t").value.trim().slice(0, 300), status: alvo === "folga" ? "pendente" : "justificado", deviceEm: new Date()};
+      const r = await ptSalvarReg({id: "j_" + id, uid: perfil.uid, ponto: null, just, queuedAt: Date.now()});
+      fecharModal(); ptRedesenharSeAberto();
+      toast(alvo === "folga" ? (r.local ? "Pedido de folga guardado no aparelho; será enviado quando a internet voltar." : "Pedido de folga enviado. Aguarde a aprovação do administrador.") : (r.local ? "Justificativa guardada no aparelho; será enviada quando a internet voltar." : "Justificativa registrada."), r.local ? "warn" : "ok");
+    } catch (x) { if (!s.isConnected) return; er.textContent = msgErro(x); btn.disabled = false; btn.textContent = "Enviar"; }
+  };
+}
+async function ptCancelarFolga(j) {
+  if (!await confirmar("Cancelar o pedido de folga deste dia?", "Cancelar pedido")) return;
+  try {
+    if (j.pendente) await idb.del("pend_ponto", "j_" + j.id);
+    else { exigir(); if (!(await temInternet())) throw new Error("Sem internet: o cancelamento só pode ser feito com conexão."); await comTempo(F.deleteDoc(F.doc(db, "ponto_just", j.id)), 15000, "Tempo esgotado."); }
+    pt.just = pt.just.filter(x => x.id !== j.id); await ptContarPend(); ptAtualizarDot(); atualizarRede(); ptRedesenharSeAberto(); toast("Pedido de folga cancelado.");
+  } catch (e) { toast("Não foi possível cancelar: " + msgErro(e), "err"); }
+}
+
+// ----- telas -----
+const PT_CHIP = {pv: "vd", pa: "am", pr: "vm", pb: "", pg: "", pn: ""};
+const PT_LEGENDA = '<div class="pt-leg"><span><i class="pv"></i>Em dia</span><span><i class="pa"></i>Justificado</span><span><i class="pr"></i>Pendente</span><span><i class="pb"></i>Folga / domingo</span></div>';
+function ptGrade(y, m, sel, corDe, hojeIso) {       // m = 0..11
+  const prim = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(); let cel = "";
+  for (let i = 0; i < prim; i++) cel += "<i></i>";
+  for (let i = 1; i <= n; i++) { const iso = `${y}-${p2(m + 1)}-${p2(i)}`; cel += `<button type="button" class="pdia ${corDe(iso)}${iso === hojeIso ? " hoje" : ""}${iso === sel ? " sel" : ""}" data-dia="${iso}" aria-label="${esc(ptDiaCurto(iso))}">${i}</button>`; }
+  return `<div class="sem">${[..."DSTQQSS"].map(x => `<span>${x}</span>`).join("")}</div><div class="grade">${cel}</div>`;
+}
+function ptDetalheReg(p, j) {
+  const L = [];
+  if (p) {
+    L.push(p.distM != null ? `${ptDist(p.distM)} da loja` : "sem localização");
+    if (p.origem === "admin") L.push("lançado pelo administrador");
+    else if (p.origem === "offline") L.push("feito sem internet");
+    if (p.pendente) L.push("⏳ aguardando envio");
+  }
+  if (j) L.push(`justificado: ${j.motivo}${j.texto ? " — " + j.texto : ""}`);
+  return L.join(" · ");
+}
+function ptDiaHtml(iso) {
+  const ctx = ptCtxUsuario(), s = ptStatusDia(iso, pt.pontos, pt.just, ctx), b = brAgora();
+  let h = `<p class="resdia"><b>${esc(ptDiaCurto(iso))}</b>${s.rot ? `<span class="chip ${PT_CHIP[s.cor]}">${esc(s.rot)}</span>` : ""}</p>`;
+  h += s.itens.map(i => {
+    const cls = i.est === "ok" ? "ok" : i.est === "just" ? "am" : (i.est === "sem_just" || (i.est === "falta" && iso < b.iso)) ? "vm" : "";
+    const det = ptDetalheReg(i.p, i.j) || (i.est === "falta" ? (iso < b.iso ? "Não registrado" : "Ainda não registrado") : "");
+    return `<div class="pt-lin ${cls}"><div><b>${PT_NOME[i.alvo]}</b>${det ? `<br><span class="mut peq">${esc(det)}</span>` : ""}</div><span class="pt-h">${i.p ? esc(i.p.hora) : "—"}</span></div>`;
+  }).join("");
+  const f = pt.just.find(x => x.data === iso && x.alvo === "folga");
+  if (f) h += `<p class="aviso ${f.status === "aprovada" ? "az" : f.status === "recusada" ? "ro" : ""}">${f.status === "aprovada" ? "✅ Folga aprovada pelo administrador." : f.status === "recusada" ? "⛔ Folga não aprovada pelo administrador." : "🕒 Folga pedida. Aguardando a aprovação do administrador."}${f.pendente ? " (ainda não enviada)" : ""}<br><span class="peq">${esc(f.motivo)}${f.texto ? " — " + esc(f.texto) : ""}</span></p>`
+    + (f.status === "pendente" ? '<button class="btn" data-act="cancelar">Cancelar pedido de folga</button>' : "");
+  if (ptOpcoesJust(iso).length) h += '<button class="btn" data-act="just">📝 Justificar / pedir folga</button>';
+  return h;
+}
+function montarPonto(root) {
+  if (!ptUI) { const b = brAgora(); ptUI = {y: +b.iso.slice(0, 4), m: +b.iso.slice(5, 7) - 1, sel: b.iso}; }
+  const heroHtml = () => {
+    const b = brAgora(), dow = dowIso(b.iso), tipo = ptTipoAgora(b, dow), R = pt.pontos.filter(x => x.data === b.iso);
+    const feito = R.find(x => x.tipo === tipo), e = R.find(x => x.tipo === "entrada"), v = R.find(x => x.tipo === "volta"), rot = tipo === "entrada" ? "entrada" : "volta do almoço";
+    const pill = (n, x) => `<div class="pt-pill">${n}<b>${x ? esc(x.hora) + (x.pendente ? " ⏳" : "") : "—"}</b></div>`;
+    return `<div class="pt-ext">${esc(ptUp(ptDiaLongo(b.iso)))}</div><div class="pt-hora">${b.hm}</div>
+      <button class="pt-go" data-act="reg"${feito ? " disabled" : ""}>${PT_ICONE}<span>${feito ? `✓ ${ptUp(rot)} registrada às ${esc(feito.hora)}` : `Registrar ${rot}`}</span></button>
+      <div class="pt-pills">${pill("Entrada", e)}${dow === 6 ? "" : pill("Volta do almoço", v)}</div>`;
+  };
+  const draw = () => {
+    const b = brAgora(), ctx = ptCtxUsuario(), corDe = iso => ptStatusDia(iso, pt.pontos, pt.just, ctx).cor;
+    const av = [];
+    if (pt.erro) av.push(`<p class="aviso ro">⚠️ Não foi possível sincronizar o ponto: ${esc(pt.erro)}</p>`);
+    else if (pt.offline) av.push('<p class="aviso">📴 Sem internet: mostrando os dados salvos no aparelho. Você pode registrar normalmente.</p>');
+    if (pontoPendN) av.push(`<p class="aviso">⏳ ${pontoPendN} registro(s) de ponto aguardando envio. Eles sobem sozinhos quando a internet voltar. <button class="btn peqb" data-act="sync" style="margin-top:6px">Enviar agora</button></p>`);
+    root.innerHTML = `<div class="pt-cab"><button class="btn peqb" data-act="voltar">‹ Voltar</button><h2>Ponto eletrônico</h2></div>${av.join("")}
+      <div class="pt-hero" id="pt-hero">${heroHtml()}</div>
+      <div class="cal" style="margin-top:14px"><div class="calh"><button data-mes="-1" aria-label="Mês anterior">‹</button><span class="calt"><b>${MESES[ptUI.m]} ${ptUI.y}</b><button class="hojeb" data-act="hoje" type="button">Hoje</button></span><button data-mes="1" aria-label="Próximo mês">›</button></div>
+      ${ptGrade(ptUI.y, ptUI.m, ptUI.sel, corDe, b.iso)}</div>${PT_LEGENDA}<div id="pt-dia">${ptDiaHtml(ptUI.sel)}</div>`;
+  };
+  root.onclick = ev => {
+    const t = ev.target.closest("[data-act],[data-dia],[data-mes]"); if (!t) return;
+    if (t.dataset.act === "hoje") { const b = brAgora(); ptUI = {y: +b.iso.slice(0, 4), m: +b.iso.slice(5, 7) - 1, sel: b.iso}; draw(); }
+    else if (t.dataset.dia) { ptUI.sel = t.dataset.dia; draw(); }
+    else if (t.dataset.mes) { ptUI.m += +t.dataset.mes; if (ptUI.m < 0) { ptUI.m = 11; ptUI.y--; } if (ptUI.m > 11) { ptUI.m = 0; ptUI.y++; } draw(); }
+    else if (t.dataset.act === "reg") ptRegistrar();
+    else if (t.dataset.act === "just") ptAbrirJust(ptUI.sel);
+    else if (t.dataset.act === "cancelar") { const f = pt.just.find(x => x.data === ptUI.sel && x.alvo === "folga" && x.status === "pendente"); if (f) ptCancelarFolga(f); }
+    else if (t.dataset.act === "sync") { sincronizar(true).catch(() => {}); }
+    else if (t.dataset.act === "voltar") { if (pilhaTabs.length > 1) pilhaTabs.pop(); irPara(pilhaTabs[pilhaTabs.length - 1] || "agenda", true); }
+  };
+  ptRedesenhar = draw; draw();
+  clearInterval(ptTimer);
+  ptTimer = setInterval(() => { if (visao !== "ponto" || document.hidden) return; const h = root.querySelector("#pt-hero"); if (h) h.innerHTML = heroHtml(); ptAtualizarDot(); }, 15000);
+  ptCarregar().then(() => ptRedesenharSeAberto()).catch(() => {});
+}
+
+// ----- painel do administrador -----
+function ptBaixar(nome, texto, tipo) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([texto], {type: tipo})); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function painelPonto(root, base, falha, voltar) {
+  const hoje = brAgora().iso;
+  let mes = hoje.slice(0, 7), us = [], D = {pontos: [], just: [], pend: []}, cfg = {}, sel = hoje, uSel = null;
+  const tela = (html, vt) => { base(html); painelVoltar = vt || voltar; };
+  const fer = () => new Set(cfg.feriados || []);
+  const ctxDe = u => ({hojeIso: hoje, agoraMin: 0, inicio: ptInicioEfetivo(cfg.inicio || hoje, [], criadoMsDe(u)), feriados: fer()});
+  const regs = u => ({P: D.pontos.filter(x => x.userId === u.uid), J: D.just.filter(x => x.userId === u.uid)});
+  const carregar = async () => {
+    exigirAdmin(); const g = admGen, ini = mes + "-01", fim = mes + "-31";
+    const [u, a, b, c, d] = await Promise.all([
+      admCarregarUsuarios(),
+      F.getDocs(F.query(F.collection(db, "pontos"), F.where("data", ">=", ini), F.where("data", "<=", fim))),
+      F.getDocs(F.query(F.collection(db, "ponto_just"), F.where("data", ">=", ini), F.where("data", "<=", fim))),
+      F.getDocs(F.query(F.collection(db, "ponto_just"), F.where("status", "==", "pendente"))),
+      F.getDoc(F.doc(db, "ponto_config", "geral"))]);
+    if (g !== admGen || !u) return false;
+    us = [...u].sort((x, y) => (x.nome || "").localeCompare(y.nome || "")); D = {pontos: mapear(a), just: mapear(b), pend: mapear(c)}; cfg = d.exists() ? d.data() : {};
+    return true;
+  };
+  const decidir = (id, status) => F.updateDoc(F.doc(db, "ponto_just", id), {status, decididoEm: F.serverTimestamp()});
+  const csv = linhas => {
+    const SIT = {pv: "Em dia", pa: "Justificado", pr: "Pendente / falta", pb: "Folga / sem expediente", pg: "Em andamento", pn: ""};
+    const rows = [["Funcionário", "Data", "Dia", "Situação", "Entrada", "Volta do almoço", "Atraso", "Justificativas"]];
+    linhas.forEach(({u, r}) => r.dias.forEach(d => {
+      const e = d.itens.find(i => i.alvo === "entrada"), v = d.itens.find(i => i.alvo === "volta");
+      rows.push([u.nome, fmtData(d.iso), PT_DIAS[dowIso(d.iso)], SIT[d.cor] + (d.folga ? ` (folga ${d.folga.status})` : ""), e?.p?.hora || "", v?.p?.hora || "", e?.p?.atrasado ? "sim" : "", d.itens.map(i => i.j ? `${PT_NOME[i.alvo]}: ${i.j.motivo}${i.j.texto ? " - " + i.j.texto : ""}` : "").filter(Boolean).join(" | ")]);
+    }));
+    ptBaixar(`ponto-${mes}.csv`, "\ufeff" + rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv;charset=utf-8");
+  };
+  const principal = async () => {
+    tela('<p class="vazio">Carregando ponto…</p>');
+    try { if (!await carregar()) return; } catch (e) { falha(e, principal); return; }
+    const linhas = us.map(u => { const {P, J} = regs(u); return {u, r: ptResumoMes(mes, P, J, ctxDe(u))}; });
+    const pend = D.pend.sort((a, b) => a.data.localeCompare(b.data)).map(j => `<div class="box"><b>${esc(j.userNome || "?")}</b> pediu folga em <b>${esc(ptDiaCurto(j.data))}</b><br><span class="mut peq">${esc(j.motivo)}${j.texto ? " — " + esc(j.texto) : ""}</span><div class="row"><button class="btn vd" data-ap="${esc(j.id)}">Aprovar</button><button class="btn red" data-rc="${esc(j.id)}">Recusar</button></div></div>`).join("");
+    const hojeHtml = mes === hoje.slice(0, 7) ? '<h2>Hoje</h2>' + us.map(u => { const {P} = regs(u), e = P.find(x => x.data === hoje && x.tipo === "entrada"), v = P.find(x => x.data === hoje && x.tipo === "volta");
+      return `<div class="pt-lin ${e ? "ok" : ""}"><div><b>${esc(u.nome)}</b></div><span class="peq">Ent. <b>${e ? esc(e.hora) : "—"}</b> · Vol. <b>${v ? esc(v.hora) : "—"}</b></span></div>`; }).join("") : "";
+    const fers = (cfg.feriados || []).slice().sort().map(d => `<div class="pt-lin"><div>${esc(ptDiaCurto(d))}</div><button class="btn peqb" data-fx="${esc(d)}">Remover</button></div>`).join("");
+    tela(`<button class="btn" id="pt-voltar">‹ Funcionários</button><h2>Controle de ponto</h2>
+      ${cfg.inicio ? "" : `<div class="aviso"><b>Defina quando o controle começa.</b> Dias antes dessa data não contam como falta.<label>Início do controle<input type="date" id="pt-ini" value="${hoje}"></label><button class="btn pri" id="pt-ini-ok">Definir início</button></div>`}
+      ${pend ? `<h2>Folgas pendentes (${D.pend.length})</h2>${pend}` : '<p class="mut peq">Nenhum pedido de folga pendente.</p>'}
+      ${hojeHtml}
+      <h2>Relatório do mês</h2><label>Mês<input type="month" id="pt-mes" value="${mes}"></label>
+      ${linhas.map(({u, r}) => `<div class="box"><b>${esc(u.nome)}</b><div style="margin:6px 0"><span class="chip vd">🟢 ${r.pv}</span> <span class="chip am">🟡 ${r.pa}</span> <span class="chip vm">🔴 ${r.pr}</span> <span class="chip">⏰ ${r.atrasos} atraso(s)</span></div><button class="btn pri" data-uc="${esc(u.uid)}">Ver calendário</button></div>`).join("") || '<p class="vazio">Nenhum funcionário.</p>'}
+      <button class="btn vd" id="pt-csv">⬇ Baixar relatório do mês (planilha CSV)</button>
+      <div class="box"><b>Feriados e dias sem expediente</b><span class="mut peq"><br>Ficam em branco, sem cobrança de ponto.</span>${fers}<label>Adicionar dia<input type="date" id="pt-fer"></label><button class="btn" id="pt-fer-add">Adicionar</button>
+      ${cfg.inicio ? `<p class="mut peq">Controle iniciado em ${esc(fmtData(cfg.inicio))}.</p>` : ""}</div>`);
+    root.querySelector("#pt-mes").onchange = e => { if (e.target.value) { mes = e.target.value; principal(); } };
+    root.onclick = async ev => {
+      const t = ev.target.closest("button"); if (!t) return;
+      try {
+        if (t.id === "pt-voltar") return voltar();
+        if (t.dataset.ap || t.dataset.rc) { exigirAdmin(); await decidir(t.dataset.ap || t.dataset.rc, t.dataset.ap ? "aprovada" : "recusada"); toast(t.dataset.ap ? "Folga aprovada." : "Folga recusada."); return principal(); }
+        if (t.dataset.uc) { uSel = us.find(x => x.uid === t.dataset.uc); sel = mes === hoje.slice(0, 7) ? hoje : mes + "-01"; return calendario(); }
+        if (t.id === "pt-csv") return csv(linhas);
+        if (t.id === "pt-ini-ok") { const v = root.querySelector("#pt-ini").value; if (!v) return; exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {inicio: v}, {merge: true}); return principal(); }
+        if (t.id === "pt-fer-add") { const v = root.querySelector("#pt-fer").value; if (!v) return; exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {feriados: [...new Set([...(cfg.feriados || []), v])].sort()}, {merge: true}); return principal(); }
+        if (t.dataset.fx) { exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {feriados: (cfg.feriados || []).filter(x => x !== t.dataset.fx)}, {merge: true}); return principal(); }
+      } catch (e) { toast(msgErro(e), "err"); }
+    };
+  };
+  const calendario = () => {
+    const u = uSel, ctx = ctxDe(u), {P, J} = regs(u), [y, m] = mes.split("-").map(Number), corDe = iso => ptStatusDia(iso, P, J, ctx).cor;
+    const dia = () => {
+      const st = ptStatusDia(sel, P, J, ctx), dow = dowIso(sel);
+      let h = `<p class="resdia"><b>${esc(ptDiaLongo(sel))}</b>${st.rot ? `<span class="chip ${PT_CHIP[st.cor]}">${esc(st.rot)}</span>` : ""}</p>`;
+      for (const a of ["entrada", "volta"].filter(x => x === "entrada" || dow !== 6)) {
+        const p = P.find(x => x.data === sel && x.tipo === a), j = J.find(x => x.data === sel && x.alvo === a), det = ptDetalheReg(p, j) + (p?.anteriorHora ? ` · antes: ${p.anteriorHora}` : "");
+        h += `<div class="box"><b>${PT_NOME[a]}</b>${det ? `<br><span class="mut peq">${esc(det)}</span>` : ""}<label>Horário<input type="time" id="ah-${a}" value="${p ? esc(p.hora) : ""}"></label>
+          <div class="row"><button class="btn vd" data-ad="set" data-a="${a}">${p ? "Salvar horário" : "Lançar ponto"}</button>${p ? `<button class="btn red" data-ad="delp" data-a="${a}">Remover</button>` : ""}</div>
+          <div class="row">${(!j && (!p || p.atrasado || p.semLocal)) ? `<button class="btn" data-ad="abo" data-a="${a}">Abonar (justificar)</button>` : ""}${j ? `<button class="btn" data-ad="delj" data-a="${a}">Desfazer justificativa</button>` : ""}</div></div>`;
+      }
+      const f = J.find(x => x.data === sel && x.alvo === "folga");
+      h += `<div class="box"><b>Folga</b>${f ? `<br><span class="mut peq">${f.status === "pendente" ? "Pedida, aguardando aprovação" : f.status === "aprovada" ? "Aprovada" : "Recusada"} · ${esc(f.motivo)}${f.texto ? " — " + esc(f.texto) : ""}</span>` : ""}<div class="row">
+        ${f && f.status !== "aprovada" ? '<button class="btn vd" data-ad="fap">Aprovar</button>' : ""}${f && f.status === "pendente" ? '<button class="btn red" data-ad="frc">Recusar</button>' : ""}${f ? '<button class="btn" data-ad="fdel">Remover</button>' : '<button class="btn vd" data-ad="fnova">Marcar folga aprovada</button>'}</div></div>`;
+      return h;
+    };
+    tela(`<button class="btn" id="pc-voltar">‹ Ponto</button><h2>${esc(u.nome)}</h2>
+      <div class="cal"><div class="calh"><button data-m="-1" aria-label="Mês anterior">‹</button><span class="calt"><b>${MESES[m - 1]} ${y}</b></span><button data-m="1" aria-label="Próximo mês">›</button></div>${ptGrade(y, m - 1, sel, corDe, hoje)}</div>${PT_LEGENDA}<div id="pc-dia">${dia()}</div>`, principal);
+    root.onclick = async ev => {
+      const t = ev.target.closest("button"); if (!t) return;
+      try {
+        if (t.id === "pc-voltar") return principal();
+        if (t.dataset.dia) { sel = t.dataset.dia; return calendario(); }
+        if (t.dataset.m) { const d = new Date(y, m - 1 + +t.dataset.m, 1); mes = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; sel = mes === hoje.slice(0, 7) ? hoje : mes + "-01"; tela('<p class="vazio">Carregando…</p>'); if (await carregar()) calendario(); return; }
+        if (!t.dataset.ad) return;
+        exigirAdmin(); const a = t.dataset.a, base0 = {userId: u.uid, userNome: u.nome, data: sel}, jid = al => F.doc(db, "ponto_just", `${u.uid}_${sel}_${al}`);
+        switch (t.dataset.ad) {
+          case "set": {
+            const hm = root.querySelector("#ah-" + a).value; if (!/^\d\d:\d\d$/.test(hm)) { toast("Informe o horário.", "warn"); return; }
+            const ant = P.find(x => x.data === sel && x.tipo === a);
+            await F.setDoc(F.doc(db, "pontos", `${u.uid}_${sel}_${a}`), {...base0, tipo: a, hora: hm, batidoEm: ptEmDate(sel, hm), criadoEm: F.serverTimestamp(), origem: "admin", atrasado: false, semLocal: false, exigeJust: false, editadoEm: F.serverTimestamp(), ...(ant ? {anteriorHora: ant.hora, anteriorOrigem: ant.origem} : {})}); break; }
+          case "delp": if (!await confirmar("Remover este ponto?", "Remover")) return; await F.deleteDoc(F.doc(db, "pontos", `${u.uid}_${sel}_${a}`)); break;
+          case "abo": await F.setDoc(jid(a), {...base0, alvo: a, motivo: "Abonado pelo administrador", texto: "", status: "justificado", criadoEm: F.serverTimestamp(), origem: "admin"}); break;
+          case "delj": await F.deleteDoc(jid(a)); break;
+          case "fap": await decidir(`${u.uid}_${sel}_folga`, "aprovada"); break;
+          case "frc": await decidir(`${u.uid}_${sel}_folga`, "recusada"); break;
+          case "fdel": await F.deleteDoc(jid("folga")); break;
+          case "fnova": await F.setDoc(jid("folga"), {...base0, alvo: "folga", motivo: "Folga concedida pelo administrador", texto: "", status: "aprovada", criadoEm: F.serverTimestamp(), origem: "admin"}); break;
+        }
+        toast("Salvo."); tela('<p class="vazio">Atualizando…</p>'); if (await carregar()) { uSel = us.find(x => x.uid === u.uid) || u; calendario(); }
+      } catch (e) { toast(msgErro(e), "err"); }
+    };
+  };
+  principal();
+}
+
 // ===================== 9. INICIALIZAÇÃO GERAL =====================
 function limparSessaoVisual() {                   // impede reaproveitar visualmente dados da conta anterior
   idb.del("cache", "sessao").catch(() => {});      // quem saiu não reabre sozinho no próximo acesso offline (os registros pendentes continuam guardados)
   perfil = null; lista = []; visao = "agenda"; pilhaTabs = ["agenda"]; painelVoltar = null; bloquearAdminLocal(); admSessao = false; fotos.clear(); fecharModal();
+  pt = {pontos: [], just: [], cfg: {}, feriados: new Set(), carregadoEm: 0, offline: false, erro: ""}; pontoPendN = 0; ptUI = null; ptRedesenhar = null; clearInterval(ptTimer); $("#pt-dot").hidden = true;
   document.querySelectorAll(".view").forEach(v => v.innerHTML = ""); $("#quem").textContent = "";
 }
 const erroAuth = m => { $("#a-err").textContent = m || ""; };

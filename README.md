@@ -31,3 +31,20 @@ Para a base reconhecer o estabelecimento, o funcionário precisa digitar o NOME 
 - Ao começar a falar, o nome automático ("Entrega 2") é substituído pelo que foi dito. Se a pessoa já tinha digitado algo, a fala é acrescentada ao final.
 - Requisitos: Chrome/Edge (Android ou computador), internet e permissão do microfone. Onde o navegador não oferece ditado (ex.: Safari instalado na tela inicial do iPhone) o botão avisa para usar o microfone do teclado do celular.
 - Extras: botão "Hoje" no calendário, resumo do dia por tipo, perfil com inicial em Ajustes, botão "Instalar aplicativo" (quando o navegador permite) e vibração curta ao salvar.
+
+
+## Ponto eletrônico (NOVO)
+**Ordem para atualizar:** 1) Firebase > Firestore > Regras: cole o `firestore.rules` e **Publique**. 2) Envie `index.html` e `service-worker.js` ao GitHub. 3) Abra o app com internet e feche/abra de novo.
+(O ponto usa coleções novas: `pontos`, `ponto_just` e `ponto_config`. As regras antigas não mudaram.)
+
+**Funcionário:** botão verde "Ponto" no topo (bolinha laranja = falta registrar). Um toque em "Registrar entrada/volta do almoço": o app lê o GPS e, se estiver na loja, grava na hora, sem digitar nada.
+- Até 10:30 = Entrada; depois = Volta do almoço. Sábado: só Entrada.
+- Entrada até 09:20 = verde. Depois disso o app pede justificativa e o dia fica amarelo.
+- Sem internet: grava com a hora do celular e envia sozinho depois (marcado "feito sem internet").
+- Se o GPS não responder, aparece "Registrar sem localização" (exige justificativa; dia amarelo).
+- Calendário: verde (em dia), amarelo (justificado), vermelho (pendente), branco (domingo/feriado/folga aprovada). Dia de hoje fica "em andamento" e só vira vermelho depois que passa.
+- "Justificar / pedir folga": esqueci de bater, problema no GPS, etc. A folga fica vermelha até o admin aprovar; aprovada, fica branca.
+
+**Administrador** (Ajustes > Administrador > Controle de ponto): defina a **data de início** (dias antes não contam como falta), aprove/recuse folgas, veja "Hoje", o relatório do mês por funcionário (verdes/amarelos/vermelhos/atrasos), baixe CSV, cadastre feriados e abra o calendário de cada pessoa para lançar/editar/remover ponto e abonar. Ajustes do admin ficam marcados "lançado pelo administrador".
+
+**Ajustes rápidos** (bloco `PT` no início da seção "8C" do index.html): coordenadas da loja, raio (300 m), limite do verde (09:20), corte do almoço (10:30).

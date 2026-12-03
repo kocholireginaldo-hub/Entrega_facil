@@ -133,6 +133,12 @@ input[type=date],input[type=time],input[type=month]{min-width:0;font-size:15px;p
 .pt-go{position:relative;margin-top:14px;width:100%;min-height:64px;border:0;border-radius:20px;background:#fff;color:#047857;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 14px 26px -14px rgba(0,0,0,.55);z-index:1}
 .pt-go svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pt-go:active{transform:scale(.98)}.pt-go:disabled{background:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.pt-go.feito{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}.pt-go.feito:disabled{opacity:1}
+.pt-hero .pt-go{min-height:54px;margin-top:10px;font-size:16px}.pt-hero .pt-go svg{width:24px;height:24px}
+.pt-dica{font-size:12px;opacity:.9;margin:4px 6px 0;position:relative}.pt-nota{font-size:13px;line-height:1.35;margin:12px 2px 0;opacity:.95;position:relative}
+.pt-tag{display:inline-block;min-width:16px;padding:0 4px;margin-left:5px;border-radius:5px;font-size:10px;font-weight:800;line-height:16px;text-align:center;vertical-align:middle;background:#e2e8f0;color:#475569}
+.pt-tag.a{background:#dbeafe;color:#1d4ed8}.pt-tag.c{background:#fef3c7;color:#b45309}
+.pt-hero .pt-tag{background:rgba(255,255,255,.25);color:#fff}
 .pt-pills{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
 .pt-pill{flex:1;background:rgba(255,255,255,.16);border-radius:14px;padding:8px 10px;font-size:12px;font-weight:700}.pt-pill b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
 .pdia{position:relative;aspect-ratio:1;border:0;border-radius:14px;background:transparent;color:var(--tx);padding:0;font-weight:700;font-size:15px}
@@ -1353,19 +1359,37 @@ async function baseOficinas(root, base, falha, voltar) {
 }
 
 // ===================== 8C. PONTO ELETRÔNICO (NOVO) =====================
-// Coleções novas: pontos, ponto_just, ponto_config. As coleções existentes não são tocadas.
-const PT = {
-  LAT: -25.538823, LNG: -49.301483,   // coordenadas da loja
-  RAIO_M: 300,                        // raio (metros) em volta da loja onde o ponto é aceito
-  TOLERANCIA_GPS_M: 100,              // ao raio soma-se a imprecisão lida no GPS do aparelho, limitada a este valor
-  VERDE_ATE: 9 * 60 + 20,             // entrada até 09:20 = verde; depois disso exige justificativa
-  CORTE_ALMOCO: 10 * 60 + 30,         // até 10:30 = entrada; depois = volta do almoço
-  TZ: "America/Sao_Paulo"             // todas as contas de horário usam Brasília, seja qual for o fuso do celular
+// Coleções: pontos, ponto_just, ponto_config (já existiam) e ponto_log (NOVA: histórico de auditoria das ações do administrador).
+// As coleções de entregas/fotos/oficinas não são tocadas.
+//
+// COMO FUNCIONA A JORNADA INTELIGENTE
+//  • Entrada ............ batida manual (GPS obrigatório e dentro do raio da loja).
+//  • Volta do almoço .... batida manual (GPS gravado, pode ser de qualquer lugar). A SAÍDA PARA ALMOÇO é CALCULADA: volta − duração do almoço.
+//  • Saída do expediente  consolidada automaticamente às 18:00 se não houver saída extraordinária até o limite (19:30).
+//                         É uma função pura dos registros (ptDiaCalc): rodar 1 ou 100 vezes dá sempre o mesmo resultado, não cria
+//                         documentos e, portanto, não existe duplicidade nem depende do aplicativo estar aberto no celular.
+//  • Saída extraordinária batida manual (GPS gravado, horário real). Depois do limite NÃO substitui a saída das 18:00: vai para revisão do administrador.
+//  • Cada dia guarda uma "fotografia" dos parâmetros vigentes quando foi iniciado (regime, fimMin, limMin, almMin): mudar a configuração depois
+//    só vale para as jornadas futuras e nunca reescreve dias já registrados. Dias antigos (sem a fotografia) nada recebem de automático.
+
+// ----- CONFIGURAÇÃO CENTRALIZADA (valores padrão; o administrador altera em Controle de ponto > Configuração da jornada) -----
+const PT = {TZ: "America/Sao_Paulo"};               // todas as contas de horário usam Brasília, seja qual for o fuso do celular
+const PT_PADRAO = {
+  fimMin: 18 * 60,             // horário padrão de encerramento do expediente (18:00)
+  liberaMin: 17 * 60 + 30,     // a partir daqui o funcionário já está liberado para encerrar (17:30)
+  limiteMin: 19 * 60 + 30,     // limite para registrar a saída extraordinária / consolidar as 18:00 (19:30)
+  almocoMin: 75,               // duração padrão do almoço (1h15)
+  raioM: 300,                  // raio (metros) em volta da loja onde a ENTRADA é aceita
+  tolGpsM: 100,                // ao raio soma-se a imprecisão lida no GPS do aparelho, limitada a este valor
+  lat: -25.538823, lng: -49.301483, endereco: "",   // coordenadas e endereço da loja
+  loja: "",                    // nome da loja/empresa que sai no PDF (se vazio usa a empresa do funcionário)
+  verdeAteMin: 9 * 60 + 20,    // entrada até 09:20 = verde; depois disso exige justificativa
+  corteAlmocoMin: 10 * 60 + 30 // depois disso, sem a volta do almoço, o botão "Ponto" mostra a bolinha de aviso
 };
 // PT-PURE-BEGIN
 const PT_DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const PT_DIAS_LONGO = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-const PT_NOME = {entrada: "Entrada", volta: "Volta do almoço"};
+const PT_NOME = {entrada: "Entrada", volta: "Volta do almoço", saida_extra: "Saída extraordinária", saida: "Saída do expediente", almoco: "Saída para almoço"};
 const ptFmtBR = new Intl.DateTimeFormat("en-CA", {timeZone: PT.TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
 function brAgora(d = new Date()) {
   const o = {}; for (const p of ptFmtBR.formatToParts(d)) o[p.type] = p.value;
@@ -1374,14 +1398,46 @@ function brAgora(d = new Date()) {
 }
 const dowIso = iso => new Date(iso + "T12:00:00Z").getUTCDay();
 const hmMin = hm => (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5));
+const minHm = m => `${p2(Math.floor(m / 60))}:${p2(m % 60)}`;
+const minHoras = m => `${p2(Math.floor(m / 60))}:${p2(m % 60)}`;   // duração (pode passar de 24h no total do mês)
 const ptDiaCurto = iso => `${PT_DIAS[dowIso(iso)]}, ${iso.slice(8)}/${iso.slice(5, 7)}`;
 const ptUp = s => s.charAt(0).toUpperCase() + s.slice(1);
 const ptDiaLongo = iso => `${PT_DIAS_LONGO[dowIso(iso)]}, ${+iso.slice(8)} de ${MESES[+iso.slice(5, 7) - 1].toLowerCase()}`;
 const ptDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
-const ptTipoAgora = (b, dow) => (dow === 6 || b.min <= PT.CORTE_ALMOCO) ? "entrada" : "volta";   // sábado: só entrada
-const ptAtrasado = (tipo, min) => tipo === "entrada" && min > PT.VERDE_ATE;
+const ptAtrasado = (tipo, min, verdeMin) => tipo === "entrada" && min > verdeMin;
 const ptEmDate = (iso, hm) => new Date(`${iso}T${hm}:00-03:00`);
 const criadoMsDe = p => p?.criadoMs ?? (p?.createdAt?.toDate ? p.createdAt.toDate().getTime() : null);
+const msDe = v => v == null ? null : v.toDate ? v.toDate().getTime() : v instanceof Date ? v.getTime() : typeof v === "number" ? v : (isNaN(Date.parse(v)) ? null : Date.parse(v));
+// Parâmetros efetivos = padrão + o que o administrador salvou (com limites de segurança, para um valor absurdo nunca quebrar o ponto).
+function ptJornada(cfg) {
+  const c = (cfg && cfg.jornada) || {}, J = {...PT_PADRAO}, num = (k, mn, mx) => { const v = Number(c[k]); if (c[k] !== undefined && c[k] !== null && c[k] !== "" && isFinite(v) && v >= mn && v <= mx) J[k] = v; };
+  num("fimMin", 900, 1320); num("liberaMin", 600, 1320); num("limiteMin", 900, 1380); num("almocoMin", 15, 240); num("raioM", 30, 800); num("tolGpsM", 0, 300);
+  num("lat", -90, 90); num("lng", -180, 180); num("verdeAteMin", 360, 900); num("corteAlmocoMin", 480, 900);
+  if (typeof c.endereco === "string") J.endereco = c.endereco.slice(0, 200);
+  if (typeof c.loja === "string") J.loja = c.loja.slice(0, 80);
+  if (J.limiteMin < J.fimMin) J.limiteMin = J.fimMin;
+  if (J.liberaMin > J.fimMin) J.liberaMin = J.fimMin;
+  return J;
+}
+// "Fotografia" dos parâmetros gravada em cada ponto novo (o dia passa a ser regido por ela, não pela configuração de hoje)
+const ptSnapshot = J => ({regime: 2, fimMin: J.fimMin, limMin: J.limiteMin, almMin: J.almocoMin});
+// Dentro do raio da loja? (a imprecisão do GPS é somada ao raio, limitada à tolerância)
+const ptForaDoRaio = (distM, acc, J) => distM > J.raioM + Math.min(acc || 0, J.tolGpsM);
+// Validação de sequência: devolve o texto do impedimento, ou "" se a marcação é permitida agora.
+function ptValidarAcao(acao, iso, min, pontos, J) {
+  const P = pontos.filter(x => x.data === iso && !x.anulado), tem = t => P.some(x => x.tipo === t), dow = dowIso(iso);
+  if (acao === "entrada") return tem("entrada") ? "Você já registrou a entrada hoje." : "";
+  if (!tem("entrada")) return "Registre primeiro a entrada do expediente.";
+  if (dow === 6) return "Aos sábados o ponto tem apenas a entrada.";
+  if (acao === "volta") return tem("volta") ? "Você já registrou a volta do almoço hoje." : "";
+  if (acao === "saida_extra") {
+    if (tem("saida_extra") || tem("saida")) return "Seu expediente de hoje já tem uma saída registrada.";
+    if (!tem("volta")) return "Registre primeiro a volta do almoço.";
+    if (min < J.fimMin) return `A saída extraordinária fica disponível a partir das ${minHm(J.fimMin)}.`;
+    return "";
+  }
+  return "Marcação não reconhecida.";
+}
 function ptInicioEfetivo(cfgInicio, registros, criadoMs) {      // dias antes disso não contam como falta
   let i = cfgInicio || null;
   if (!i) { const ds = registros.map(x => x.data).filter(Boolean).sort(); i = ds[0] || brAgora().iso; }
@@ -1389,8 +1445,9 @@ function ptInicioEfetivo(cfgInicio, registros, criadoMs) {      // dias antes di
   return i;
 }
 // Situação de um dia. cor: pv verde · pa amarelo · pr vermelho · pb branco (folga/domingo/feriado) · pg em andamento · pn sem cobrança
-function ptStatusDia(iso, pontos, just, ctx) {
+function ptStatusDia(iso, pontosTodos, just, ctx) {
   if (iso < ctx.inicio) return {cor: "pn", rot: "Antes do início do controle", itens: []};
+  const pontos = pontosTodos.filter(x => !x.anulado);                 // registros anulados pelo administrador não contam (ficam só no histórico)
   const dow = dowIso(iso), P = pontos.filter(x => x.data === iso), J = just.filter(x => x.data === iso);
   const jf = J.find(x => x.alvo === "folga"), semExp = dow === 0 || ctx.feriados.has(iso);
   const alvos = ["entrada", "volta"].filter(a => (!semExp && (a === "entrada" || dow !== 6)) || P.some(x => x.tipo === a));
@@ -1417,8 +1474,102 @@ function ptResumoMes(mes, pontos, just, ctx) {
     const iso = `${mes}-${p2(d)}`; if (iso > ctx.hojeIso) break;
     const s = ptStatusDia(iso, pontos, just, ctx); r.dias.push({iso, ...s}); if (s.cor in r) r[s.cor]++;
   }
-  r.atrasos = pontos.filter(p => (p.data || "").startsWith(mes) && p.tipo === "entrada" && p.atrasado && p.origem !== "admin").length;
+  r.atrasos = pontos.filter(p => !p.anulado && (p.data || "").startsWith(mes) && p.tipo === "entrada" && p.atrasado && p.origem !== "admin").length;
   return r;
+}
+// ----- CÁLCULO DO DIA (coração da jornada inteligente) -----
+// Devolve os 4 horários do dia com a origem de cada um: M manual · A automático (calculado) · C corrigido/lançado pelo administrador.
+// Função PURA: depende só dos registros e do relógio recebido em ctx; não grava nada. Repetir o cálculo nunca duplica nem altera nada.
+function ptDiaCalc(iso, pontosTodos, ctx, just = []) {
+  const dow = dowIso(iso), P = pontosTodos.filter(x => x.data === iso && !x.anulado), por = t => P.find(x => x.tipo === t) || null;
+  const ent = por("entrada"), vol = por("volta"), ex = por("saida_extra"), sd = por("saida"), al = por("almoco");
+  const J = just.filter(x => x.data === iso), jDe = a => J.find(x => x.alvo === a);
+  const org = p => (p.origem === "admin" || p.corrigido) ? "C" : "M";
+  const sd0 = [ent, vol, ex].find(x => x && x.regime === 2) || null;           // fotografia dos parâmetros do dia
+  const snap = sd0 ? {fim: sd0.fimMin, lim: sd0.limMin, alm: sd0.almMin} : null;
+  const r = {iso, dow, snap, ent: null, alm: null, vol: null, sai: null, minTrab: null, minExtra: 0, completa: false, revisao: null, ocorr: [], temRegistro: P.length > 0, P};
+  const add = (cod, txt, nivel = "info") => r.ocorr.push({cod, txt, nivel});
+  if (ent) r.ent = {hm: ent.hora, o: org(ent), p: ent};
+  if (vol) r.vol = {hm: vol.hora, o: org(vol), p: vol};
+
+  // Saída para almoço: lançada pelo administrador, ou CALCULADA = volta − duração do almoço (automática, nunca uma batida do funcionário).
+  if (al) r.alm = {hm: al.hora, o: "C", p: al};
+  else if (vol) {
+    const dur = vol.regime === 2 ? vol.almMin : snap?.alm;
+    if (dur != null) { const m = hmMin(vol.hora) - dur; if (m >= 0) r.alm = {hm: minHm(m), o: "A", dur}; else add("almoco_neg", `Volta do almoço às ${vol.hora}: a saída calculada ficaria antes das 00:00.`, "alerta"); }
+  }
+
+  // Saída do expediente. Ordem de prioridade (sempre UMA saída final, sem conflito):
+  //   1) saída lançada/corrigida pelo administrador  2) saída extraordinária dentro do prazo  3) consolidação automática às 18:00 (após o limite).
+  const exTard = !!(ex && snap && hmMin(ex.hora) > snap.lim);
+  const fechado = !!(snap && ent && (iso < ctx.hojeIso || (iso === ctx.hojeIso && ctx.agoraMin > snap.lim)));
+  if (sd) r.sai = {hm: sd.hora, o: "C", tipo: "adm", p: sd};
+  else if (ex && !exTard) r.sai = {hm: ex.hora, o: org(ex), tipo: "extra", p: ex};
+  else if (fechado && dow !== 6) r.sai = {hm: minHm(snap.fim), o: "A", tipo: "auto"};
+  if (exTard) {
+    const rev = ex.revisao;
+    if (sd || rev === "aceito") add("extra_tardia_ok", `Saída extraordinária às ${ex.hora} (após o limite de ${minHm(snap.lim)}) revisada e aceita pelo administrador.`);
+    else if (rev === "mantido") add("extra_tardia_mantida", `Saída extraordinária às ${ex.hora} (após o limite de ${minHm(snap.lim)}): administrador manteve a saída das ${minHm(snap.fim)}.${ex.revisaoJust ? " Motivo: " + ex.revisaoJust : ""}`);
+    else { r.revisao = {p: ex, hm: ex.hora}; add("extra_tardia", `Saída extraordinária às ${ex.hora} registrada após o limite de ${minHm(snap.lim)}. A saída das ${minHm(snap.fim)} foi mantida; aguardando revisão do administrador.`, "alerta"); }
+  }
+
+  // Horas trabalhadas e extraordinárias (só quando há dados suficientes; nada é inventado)
+  if (r.ent && r.sai && r.vol && r.alm) {
+    const m = hmMin(r.sai.hm) - hmMin(r.ent.hm) - (hmMin(r.vol.hm) - hmMin(r.alm.hm));
+    if (m > 0 && m < 24 * 60) r.minTrab = m; else add("horas_invalidas", "Os horários do dia são incompatíveis; as horas não foram calculadas.", "alerta");
+  }
+  if (r.sai && r.sai.tipo !== "auto" && snap) r.minExtra = Math.max(0, hmMin(r.sai.hm) - snap.fim);
+  r.completa = !!(r.ent && r.alm && r.vol && r.sai);
+
+  // Ocorrências e inconsistências
+  if ((vol || ex) && !ent) add("sem_entrada", "Há marcações no dia, mas a entrada não foi registrada.", "alerta");
+  if (ent && dow !== 6 && !vol && !al && (iso < ctx.hojeIso || (iso === ctx.hojeIso && snap && ctx.agoraMin > snap.lim))) add("sem_volta", "Volta do almoço não registrada: a saída para almoço não pôde ser calculada.", "alerta");
+  if (r.ent && r.alm && hmMin(r.alm.hm) < hmMin(r.ent.hm)) add("almoco_antes_entrada", `Saída para almoço (${r.alm.hm}) anterior à entrada (${r.ent.hm}).`, "alerta");
+  if (r.vol && snap && hmMin(r.vol.hm) > snap.fim) add("volta_tarde", `Volta do almoço às ${r.vol.hm}, depois do fim do expediente.`, "alerta");
+  if (r.ent && r.sai && hmMin(r.sai.hm) <= hmMin(r.ent.hm)) add("saida_antes_entrada", `Saída (${r.sai.hm}) anterior ou igual à entrada (${r.ent.hm}).`, "alerta");
+  if (ex && snap && hmMin(ex.hora) < snap.fim) add("extra_cedo", `Saída extraordinária às ${ex.hora}, antes do horário padrão de saída (${minHm(snap.fim)}).`, "alerta");
+  if (ent?.atrasado && ent.origem !== "admin") { const j = jDe("entrada"); add("atraso", `Entrada às ${ent.hora} (após o limite)${j ? " — justificada: " + j.motivo + (j.texto ? " (" + j.texto + ")" : "") : " — sem justificativa"}.`, j ? "info" : "alerta"); }
+  for (const p of P) {
+    if (p.semLocal && (p.tipo === "entrada" || p.tipo === "volta" || p.tipo === "saida_extra")) { const j = jDe(p.tipo); add("sem_local", `${PT_NOME[p.tipo]} às ${p.hora} registrada SEM localização${j ? " — justificativa: " + j.motivo + (j.texto ? " (" + j.texto + ")" : "") : ""}.`, "alerta"); }
+    if (p.origem === "offline") add("offline", `${PT_NOME[p.tipo] || p.tipo} às ${p.hora} feita sem internet (hora do aparelho).`);
+    if (p.origem === "online") { const b = msDe(p.batidoEm), c = msDe(p.criadoEm); if (b != null && c != null && Math.abs(c - b) > 10 * 60000) add("relogio", `${PT_NOME[p.tipo] || p.tipo} às ${p.hora}: relógio do aparelho difere do servidor em ${Math.round(Math.abs(c - b) / 60000)} min.`, "alerta"); }
+    if ((p.corrigido || p.origem === "admin") && ["entrada", "volta", "saida", "almoco", "saida_extra"].includes(p.tipo)) add("corrigido", `${PT_NOME[p.tipo]} ${p.origem === "admin" && !p.corrigido ? "lançada" : "corrigida"} pelo administrador${p.horaOriginal ? " (original " + p.horaOriginal + ")" : ""}${p.corrJust || p.admJust ? ": " + (p.corrJust || p.admJust) : ""}.`);
+  }
+  for (const p of pontosTodos.filter(x => x.data === iso && x.anulado)) add("anulado", `${PT_NOME[p.tipo] || p.tipo} das ${p.hora} anulada pelo administrador${p.anuladoJust ? ": " + p.anuladoJust : ""}.`);
+  return r;
+}
+// ----- RELATÓRIO DO MÊS (alimenta o PDF, o CSV e o painel) -----
+function ptRelatorioMes(mes, pontos, just, ctx) {
+  const [y, m] = mes.split("-").map(Number), n = new Date(y, m, 0).getDate();
+  const T = {diasUteis: 0, registrados: 0, completas: 0, minTrab: 0, minExtra: 0, faltas: 0, incompletos: 0, atrasos: 0, justificados: 0, folgas: 0, revisoes: 0, semVolta: 0, listaFaltas: [], listaExtras: [], listaOcorr: []};
+  const linhas = [];
+  for (let d = 1; d <= n; d++) {
+    const iso = `${mes}-${p2(d)}`, dow = dowIso(iso), futuro = iso > ctx.hojeIso, antes = iso < ctx.inicio;
+    const st = ptStatusDia(iso, pontos, just, ctx), calc = ptDiaCalc(iso, pontos, ctx, just), semExp = dow === 0 || ctx.feriados.has(iso);
+    const L = {iso, dow, st, calc, futuro, antes, semExp, obs: []};
+    if (!futuro && !antes) {
+      if (st.folga?.status === "aprovada") { T.folgas++; L.obs.push("Folga aprovada"); }
+      else if (semExp) L.obs.push(dow === 0 ? "Domingo" : "Feriado");
+      else {
+        T.diasUteis++;
+        if (st.cor === "pr" && st.rot === "Sem registro de ponto") { T.faltas++; T.listaFaltas.push(iso); L.obs.push("FALTA"); L.falta = true; }
+        else if (st.cor === "pr" && st.rot === "Folga aguardando aprovação") L.obs.push("Folga pendente");
+        else if (st.cor === "pr" && st.rot === "Registro incompleto") { T.incompletos++; L.obs.push("Registro incompleto"); }
+        else if (st.cor === "pr") L.obs.push("Pendência");
+        else if (st.cor === "pa") { T.justificados++; L.obs.push("Justificado"); }
+      }
+      if (calc.temRegistro) T.registrados++;
+      if (calc.completa) T.completas++;
+      if (calc.minTrab != null) T.minTrab += calc.minTrab;
+      if (calc.minExtra > 0) { T.minExtra += calc.minExtra; T.listaExtras.push({iso, sai: calc.sai.hm, min: calc.minExtra, o: calc.sai.o}); }
+      const ent = calc.ent?.p; if (ent?.atrasado && ent.origem !== "admin") { T.atrasos++; L.obs.push("Atraso"); }
+      if (calc.revisao) { T.revisoes++; L.obs.push("Revisão pendente"); }
+      if (calc.ocorr.some(o => o.cod === "sem_volta")) { T.semVolta++; if (!L.obs.includes("Registro incompleto")) L.obs.push("Sem volta"); }
+      for (const o of calc.ocorr) T.listaOcorr.push({iso, ...o});
+    } else if (antes && !futuro) L.obs.push("—");
+    linhas.push(L);
+  }
+  return {linhas, T};
 }
 // PT-PURE-END
 
@@ -1426,13 +1577,14 @@ let pt = {pontos: [], just: [], cfg: {}, feriados: new Set(), carregadoEm: 0, of
 let pontoPendN = 0, ptTimer = null, ptUI = null, ptRedesenhar = null;
 const PT_ICONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>';
 const PT_MOTIVOS = ["Esqueci de bater o ponto", "Problema no celular / GPS", "Atraso justificado", "Autorizado pelo gestor", "Consulta ou exame médico", "Outro"];
+const PT_MOTIVOS_EXTRA = ["Entrega fora do horário", "Atendimento a cliente", "Autorizado pelo gestor", "Esqueci de registrar antes", "Outro"];
 const PT_MOTIVOS_FOLGA = ["Folga de escala", "Compensação de horas", "Consulta ou exame médico", "Outro"];
 const ptOpts = (l, sel) => l.map(x => `<option${x === sel ? " selected" : ""}>${esc(x)}</option>`).join("");
 const ptInicioUsuario = () => ptInicioEfetivo(pt.cfg?.inicio, [...pt.pontos, ...pt.just], criadoMsDe(perfil));
 const ptCtxUsuario = () => { const b = brAgora(); return {hojeIso: b.iso, agoraMin: b.min, inicio: ptInicioUsuario(), feriados: pt.feriados}; };
 const temPend = () => lista.some(d => d.pendente) || pontoPendN > 0;
 const ptRedesenharSeAberto = () => { if (visao === "ponto" && ptRedesenhar) ptRedesenhar(); };
-
+const ptJ = () => ptJornada(pt.cfg);                // parâmetros vigentes (padrão + o que o administrador configurou)
 // ----- fila offline do ponto (loja "pend_ponto" do IndexedDB) -----
 const ptPendTodos = async uid => { try { return (await idb.todos("pend_ponto")).filter(p => p.uid === uid); } catch { return []; } };
 async function ptContarPend() { pontoPendN = perfil ? (await ptPendTodos(perfil.uid)).length : 0; }
@@ -1467,13 +1619,14 @@ async function ptCarregar(forcar) {
   atualizarRede(); ptAtualizarDot();
 }
 async function ptRecarregar() { await ptCarregar(true); ptRedesenharSeAberto(); }
-function ptAtualizarDot() {                         // bolinha no botão "Ponto": falta registrar o ponto de agora
+function ptAtualizarDot() {                         // bolinha no botão "Ponto": falta registrar a entrada ou (depois do corte) a volta do almoço
   const d = $("#pt-dot"); if (!d) return;
   if (!perfil || !pt.carregadoEm) { d.hidden = true; return; }
-  const b = brAgora(), dow = dowIso(b.iso); let falta = false;
+  const b = brAgora(), dow = dowIso(b.iso), J = ptJ(); let falta = false;
   if (dow !== 0 && !pt.feriados.has(b.iso) && b.iso >= ptInicioUsuario()) {
     const folga = pt.just.some(j => j.data === b.iso && j.alvo === "folga" && j.status !== "recusada");
-    falta = !folga && !pt.pontos.some(x => x.data === b.iso && x.tipo === ptTipoAgora(b, dow));
+    const tem = t => pt.pontos.some(x => x.data === b.iso && x.tipo === t && !x.anulado);
+    falta = !folga && (!tem("entrada") || (dow !== 6 && !tem("volta") && b.min > J.corteAlmocoMin));
   }
   d.hidden = !falta;
 }
@@ -1531,7 +1684,6 @@ async function sincronizarPonto(manual) {
   await ptContarPend();
   if (env) { toast(`${env} registro(s) de ponto guardado(s) no aparelho foram enviados para a nuvem.`); await ptRecarregar(); } else atualizarRede();
 }
-
 // ----- localização -----
 function ptGps() {
   if (!navigator.geolocation) return Promise.reject(Object.assign(new Error("Este navegador não oferece localização."), {gps: 2}));
@@ -1540,14 +1692,23 @@ function ptGps() {
     e => er(Object.assign(new Error(gpsMsgErro(e.code)), {gps: e.code})), {enableHighAccuracy: alta, timeout: to, maximumAge: idade}));
   return um(true, 15000, 0).catch(e => e.gps === 1 ? Promise.reject(e) : um(false, 10000, 30000));   // se o GPS preciso demorar, aceita a localização aproximada
 }
+// ----- identificação do dispositivo (quando disponível): sistema + navegador + código curto fixo deste aparelho -----
+function ptDispositivo() {
+  let id = ""; try { id = localStorage.getItem("ef_disp") || ""; if (!id) { id = novoId().slice(0, 8); localStorage.setItem("ef_disp", id); } } catch {}
+  const ua = navigator.userAgent || "", so = /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "?";
+  const nav = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "?";
+  return `${so} ${nav}${id ? " · " + id : ""}`.slice(0, 120);
+}
 
-// ----- registrar ponto -----
-async function ptRegistrar() {
-  if (!perfil) return;
-  const b0 = brAgora(), tipo0 = ptTipoAgora(b0, dowIso(b0.iso)), nome0 = tipo0 === "entrada" ? "entrada" : "volta do almoço";
-  if (pt.pontos.some(x => x.data === b0.iso && x.tipo === tipo0)) { toast(`Você já registrou a ${nome0} hoje.`, "warn"); return; }
-  const s = abrirModal(""); let loc = null, semLocal = false;
-  const cab = `<h2>Registrar ${nome0}</h2>`;
+// ----- registrar ponto: Entrada · Volta do almoço · Saída extraordinária -----
+// A saída para almoço e a saída normal das 18:00 NÃO são batidas: são calculadas por ptDiaCalc.
+const PT_ACAO = {entrada: {nome: "Entrada", min: "entrada"}, volta: {nome: "Volta do almoço", min: "volta do almoço"}, saida_extra: {nome: "Saída extraordinária", min: "saída extraordinária"}};
+async function ptRegistrar(acao) {
+  if (!perfil || !PT_ACAO[acao]) return;
+  const b0 = brAgora(), J0 = ptJ(), imp = ptValidarAcao(acao, b0.iso, b0.min, pt.pontos, J0);
+  if (imp) { toast(imp, "warn"); return; }
+  const info = PT_ACAO[acao], s = abrirModal(""); let loc = null, semLocal = false;
+  const cab = `<h2>Registrar ${info.min}</h2>`;
   const tela = html => { if (s.isConnected) s.innerHTML = cab + html; };
   s.onclick = ev => {
     const a = ev.target.closest("[data-x],[data-r],[data-sl],[data-ok]"); if (!a) return;
@@ -1565,37 +1726,48 @@ async function ptRegistrar() {
       return;
     }
     if (!s.isConnected) return;
-    loc.dist = Math.round(ofDist(loc.lat, loc.lng, PT.LAT, PT.LNG));
-    if (loc.dist > PT.RAIO_M + Math.min(loc.acc, PT.TOLERANCIA_GPS_M)) {
-      tela(`<p class="aviso ro"><b>Você está a ${ptDist(loc.dist)} da loja.</b> O ponto só registra dentro de ${PT.RAIO_M} m da loja (GPS ±${loc.acc} m).</p><button class="btn pri" data-r>Tentar de novo</button><button class="btn" data-x>Fechar</button>`);
+    const J = ptJ(); loc.dist = Math.round(ofDist(loc.lat, loc.lng, J.lat, J.lng));
+    // Somente a ENTRADA exige estar na loja. Volta do almoço e saída extraordinária podem ser feitas de qualquer lugar (a localização fica gravada para auditoria).
+    if (acao === "entrada" && ptForaDoRaio(loc.dist, loc.acc, J)) {
+      tela(`<p class="aviso ro"><b>Você está a ${ptDist(loc.dist)} da loja.</b> A entrada só registra dentro de ${J.raioM} m da loja (GPS ±${loc.acc} m).</p><button class="btn pri" data-r>Tentar de novo</button><button class="btn" data-x>Fechar</button>`);
       return;
     }
     concluir(null);
   }
   async function concluir(just) {
     if (!s.isConnected) return;
-    const agora = new Date(), b = brAgora(agora), tipo = ptTipoAgora(b, dowIso(b.iso)), nome = tipo === "entrada" ? "Entrada" : "Volta do almoço";
-    if (pt.pontos.some(x => x.data === b.iso && x.tipo === tipo)) { tela(`<p class="aviso">Você já registrou a ${nome.toLowerCase()} hoje.</p><button class="btn" data-x>Fechar</button>`); return; }
-    const atras = ptAtrasado(tipo, b.min), exige = atras || semLocal, jaTem = pt.just.some(j => j.data === b.iso && j.alvo === tipo);
+    const agora = new Date(), b = brAgora(agora), J = ptJ(), imp2 = ptValidarAcao(acao, b.iso, b.min, pt.pontos, J);
+    if (imp2) { tela(`<p class="aviso">${esc(imp2)}</p><button class="btn" data-x>Fechar</button>`); return; }
+    const atras = acao === "entrada" ? ptAtrasado("entrada", b.min, J.verdeAteMin) : acao === "saida_extra" ? b.min > J.limiteMin : false;   // saída extra "atrasada" = depois do limite
+    const exige = atras || semLocal, jaTem = pt.just.some(j => j.data === b.iso && j.alvo === acao);
     if (exige && !jaTem && !just) {
-      tela(`<p class="aviso">${semLocal ? "Sem localização: o ponto precisa de justificativa e o dia fica amarelo." : `Entrada às ${b.hm}, depois das ${p2(Math.floor(PT.VERDE_ATE / 60))}:${p2(PT.VERDE_ATE % 60)}. Justifique para registrar (o dia fica amarelo).`}</p>
-        <label>Motivo<select id="j-m">${ptOpts(PT_MOTIVOS, semLocal ? "Problema no celular / GPS" : "Atraso justificado")}</select></label>
+      const aviso = semLocal ? "Sem localização: o ponto precisa de justificativa e o dia fica amarelo."
+        : acao === "entrada" ? `Entrada às ${b.hm}, depois das ${minHm(J.verdeAteMin)}. Justifique para registrar (o dia fica amarelo).`
+        : `Já passou do limite das ${minHm(J.limiteMin)}. A saída das ${minHm(J.fimMin)} já está consolidada e NÃO será trocada automaticamente: sua marcação (${b.hm}) será gravada e enviada ao administrador para revisão. Justifique para registrar.`;
+      tela(`<p class="aviso">${esc(aviso)}</p>
+        <label>Motivo<select id="j-m">${ptOpts(acao === "saida_extra" && !semLocal ? PT_MOTIVOS_EXTRA : PT_MOTIVOS, semLocal ? "Problema no celular / GPS" : acao === "saida_extra" ? "Entrega fora do horário" : "Atraso justificado")}</select></label>
         <label>Detalhe (opcional)${campoMic('<textarea id="j-t" rows="2" placeholder="Escreva ou fale…"></textarea>', "j-t", "frase")}</label>
         <button class="btn pri" data-ok>Registrar com justificativa</button><button class="btn" data-x>Cancelar</button>`);
       ligarMics(s); return;
     }
     tela('<p class="gps">⏳ Registrando…</p>');
-    const id = `${perfil.uid}_${b.iso}_${tipo}`;
-    const ponto = {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, tipo, hora: b.hm, batidoEm: agora, origem: "online", atrasado: atras, semLocal, exigeJust: exige,
-      ...(loc ? {lat: loc.lat, lng: loc.lng, acc: loc.acc, distM: loc.dist} : {})};
-    const jd = (just && !jaTem) ? {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, alvo: tipo, motivo: just.motivo, texto: just.texto || "", status: "justificado", deviceEm: agora} : null;
+    const id = `${perfil.uid}_${b.iso}_${acao}`;
+    const almocoHm = acao === "volta" && hmMin(b.hm) - J.almocoMin >= 0 ? minHm(hmMin(b.hm) - J.almocoMin) : null;
+    const ponto = {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, tipo: acao, hora: b.hm, batidoEm: agora, origem: "online", atrasado: atras, semLocal, exigeJust: exige,
+      ...(loc ? {lat: loc.lat, lng: loc.lng, acc: loc.acc, distM: loc.dist} : {}), ...ptSnapshot(J), ...(almocoHm ? {almocoHm} : {}), disp: ptDispositivo()};
+    const jd = (just && !jaTem) ? {id, userId: perfil.uid, userNome: perfil.nome, data: b.iso, alvo: acao, motivo: just.motivo, texto: just.texto || "", status: "justificado", deviceEm: agora} : null;
     let r;
     try { r = await ptSalvarReg({id: "p_" + id, uid: perfil.uid, ponto, just: jd, queuedAt: Date.now()}); }
     catch (x) { tela(`<p class="aviso ro"><b>Não foi possível registrar:</b> ${esc(msgErro(x))} Confira a data e hora do celular e tente de novo.</p><button class="btn pri" data-r>Tentar de novo</button><button class="btn" data-x>Fechar</button>`); return; }
     try { navigator.vibrate?.(r.local ? [30, 60, 30] : 40); } catch {}
-    tela(`<div class="pt-ok"><div class="pt-ok-i">✓</div><h2>${nome} registrada</h2><p><b>${b.hm}</b> · ${loc ? `a ${ptDist(loc.dist)} da loja` : "sem localização"}</p>
+    const titulo = acao === "entrada" ? "Entrada registrada com sucesso." : acao === "volta" ? "Volta do almoço registrada." : (atras ? "Saída extraordinária registrada (em revisão)." : "Saída extraordinária registrada com sucesso.");
+    const extra = acao === "entrada" ? `Seu expediente normal será consolidado às ${minHm(J.fimMin)}, caso não exista registro de saída extraordinária.`
+      : acao === "volta" ? (almocoHm ? `Sua saída para almoço foi calculada automaticamente: <b>${almocoHm}</b> (volta − ${Math.floor(J.almocoMin / 60)}h${p2(J.almocoMin % 60)}).` : "")
+      : atras ? `Como passou do limite das ${minHm(J.limiteMin)}, a saída das ${minHm(J.fimMin)} foi mantida e o administrador vai revisar sua marcação.` : `Horário real gravado: ${b.hm}.`;
+    tela(`<div class="pt-ok"><div class="pt-ok-i">✓</div><h2>${titulo}</h2><p><b>${b.hm}</b> · ${loc ? (acao === "entrada" ? `a ${ptDist(loc.dist)} da loja` : "localização gravada") : "sem localização"}</p>
+      ${extra ? `<p class="aviso az">${extra}</p>` : ""}
       ${r.local ? `<p class="aviso">📴 Sem internet: o ponto ficou guardado no aparelho com a hora ${b.hm} e será enviado sozinho quando a conexão voltar.</p>` : ""}
-      ${atras ? '<p class="aviso">Justificativa registrada: este dia fica amarelo.</p>' : ""}</div><button class="btn pri" data-x>Fechar</button>`);
+      ${atras && acao === "entrada" ? '<p class="aviso">Justificativa registrada: este dia fica amarelo.</p>' : ""}</div><button class="btn pri" data-x>Fechar</button>`);
     ptRedesenharSeAberto();
   }
   localizar();
@@ -1608,7 +1780,7 @@ function ptOpcoesJust(iso) {
   const precisa = a => { const p = P.find(x => x.tipo === a), j = J.find(x => x.alvo === a); return !j && (!p || p.atrasado || p.semLocal); };
   if (!semExp && iso <= b.iso && iso >= ini) {
     if (precisa("entrada")) out.push(["entrada", "Entrada"]);
-    if (dow !== 6 && precisa("volta") && (iso < b.iso || b.min > PT.CORTE_ALMOCO)) out.push(["volta", "Volta do almoço"]);
+    if (dow !== 6 && precisa("volta") && (iso < b.iso || b.min > ptJ().corteAlmocoMin)) out.push(["volta", "Volta do almoço"]);
   }
   if (!semExp && !P.length && !J.some(x => x.alvo === "folga")) out.push(["folga", "Folga (não vou trabalhar)"]);
   return out;
@@ -1645,7 +1817,6 @@ async function ptCancelarFolga(j) {
     pt.just = pt.just.filter(x => x.id !== j.id); await ptContarPend(); ptAtualizarDot(); atualizarRede(); ptRedesenharSeAberto(); toast("Pedido de folga cancelado.");
   } catch (e) { toast("Não foi possível cancelar: " + msgErro(e), "err"); }
 }
-
 // ----- telas -----
 const PT_CHIP = {pv: "vd", pa: "am", pr: "vm", pb: "", pg: "", pn: ""};
 const PT_LEGENDA = '<div class="pt-leg"><span><i class="pv"></i>Em dia</span><span><i class="pa"></i>Justificado</span><span><i class="pr"></i>Pendente</span><span><i class="pb"></i>Folga / domingo</span></div>';
@@ -1666,14 +1837,263 @@ function ptDetalheReg(p, j) {
   if (j) L.push(`justificado: ${j.motivo}${j.texto ? " — " + j.texto : ""}`);
   return L.join(" · ");
 }
+
+// ----- GERADOR DE PDF (sem bibliotecas externas: funciona offline e não pesa no aplicativo) -----
+// PDF 1.4 com as fontes padrão Helvetica (regular/negrito/itálico) em WinAnsi, que cobrem todos os acentos do português.
+// PDF-BEGIN
+const PDF_W1 = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
+const PDF_W2 = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+const PDF_ESP1 = {0x80: 556, 0x85: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x95: 350, 0x96: 556, 0x97: 1000};
+const PDF_ESP2 = {0x80: 556, 0x85: 1000, 0x91: 278, 0x92: 278, 0x93: 500, 0x94: 500, 0x95: 350, 0x96: 556, 0x97: 1000};
+const PDF_CP = {0x2014: 0x97, 0x2013: 0x96, 0x2022: 0x95, 0x2018: 0x91, 0x2019: 0x92, 0x201C: 0x93, 0x201D: 0x94, 0x2026: 0x85, 0x20AC: 0x80};
+const pdfEnc = s => { let o = ""; for (const ch of String(s ?? "")) { const c = ch.codePointAt(0), b = PDF_CP[c] ?? ((c >= 32 && c < 127) || (c >= 160 && c < 256) ? c : 63); o += String.fromCharCode(b); } return o; };
+const pdfEsc = s => s.replace(/[\\()]/g, "\\$&");
+const pdfLarg = (s, size, negrito) => { let w = 0; for (const ch of pdfEnc(s)) { const c = ch.charCodeAt(0); w += (negrito ? PDF_ESP2 : PDF_ESP1)[c] ?? (negrito ? PDF_W2 : PDF_W1)[c - 32] ?? 556; } return w * size / 1000; };
+function pdfNovo(titulo, autor, assunto) {
+  const W = 595.28, H = 841.89, pags = []; let cur = null;
+  const n2 = n => String(Math.round(n * 100) / 100);
+  const rgb = c => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(x => n2(x / 255)).join(" "); };
+  const op = s => cur.push(s), Y = y => n2(H - y);
+  const api = {
+    W, H, larg: pdfLarg,
+    pagina() { cur = []; pags.push(cur); return pags.length; },
+    emPagina(i, fn) { const a = cur; cur = pags[i]; fn(); cur = a; },
+    total: () => pags.length,
+    texto(x, y, s, o = {}) {                                   // y = linha de base, contada do topo da página
+      const size = o.size || 9, f = o.negrito ? "F2" : o.italico ? "F3" : "F1", w = pdfLarg(s, size, o.negrito);
+      const xx = o.alinhar === "direita" ? x - w : o.alinhar === "centro" ? x - w / 2 : x;
+      op(`BT /${f} ${n2(size)} Tf ${rgb(o.cor || "#111827")} rg ${n2(xx)} ${Y(y)} Td (${pdfEsc(pdfEnc(s))}) Tj ET`); return w;
+    },
+    ret(x, y, w, h, o = {}) {
+      const p = [];
+      if (o.fundo) p.push(`${rgb(o.fundo)} rg`); if (o.borda) p.push(`${rgb(o.borda)} RG ${n2(o.lw || .6)} w`);
+      p.push(`${n2(x)} ${n2(H - y - h)} ${n2(w)} ${n2(h)} re ${o.fundo && o.borda ? "B" : o.fundo ? "f" : "S"}`); op(p.join(" "));
+    },
+    rret(x, y, w, h, r, o = {}) {                              // retângulo de cantos arredondados
+      const k = .5523 * r, X = x, Yb = H - y - h, p = [];
+      if (o.fundo) p.push(`${rgb(o.fundo)} rg`); if (o.borda) p.push(`${rgb(o.borda)} RG ${n2(o.lw || .6)} w`);
+      p.push(`${n2(X + r)} ${n2(Yb)} m ${n2(X + w - r)} ${n2(Yb)} l ${n2(X + w - r + k)} ${n2(Yb)} ${n2(X + w)} ${n2(Yb + r - k)} ${n2(X + w)} ${n2(Yb + r)} c`
+        + ` ${n2(X + w)} ${n2(Yb + h - r)} l ${n2(X + w)} ${n2(Yb + h - r + k)} ${n2(X + w - r + k)} ${n2(Yb + h)} ${n2(X + w - r)} ${n2(Yb + h)} c`
+        + ` ${n2(X + r)} ${n2(Yb + h)} l ${n2(X + r - k)} ${n2(Yb + h)} ${n2(X)} ${n2(Yb + h - r + k)} ${n2(X)} ${n2(Yb + h - r)} c`
+        + ` ${n2(X)} ${n2(Yb + r)} l ${n2(X)} ${n2(Yb + r - k)} ${n2(X + r - k)} ${n2(Yb)} ${n2(X + r)} ${n2(Yb)} c ${o.fundo && o.borda ? "B" : o.fundo ? "f" : "S"}`); op(p.join(" "));
+    },
+    linha(x1, y1, x2, y2, o = {}) { op(`${rgb(o.cor || "#cbd5e1")} RG ${n2(o.lw || .6)} w ${o.tracejado ? "[2 2] 0 d" : "[] 0 d"} ${n2(x1)} ${Y(y1)} m ${n2(x2)} ${Y(y2)} l S`); },
+    gerar() {
+      const obj = [], N = pags.length, primeira = 7;
+      obj[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+      obj[2] = `<< /Type /Pages /Kids [${pags.map((_, i) => `${primeira + i * 2} 0 R`).join(" ")}] /Count ${N} >>`;
+      obj[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+      obj[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+      obj[5] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>";
+      const d = new Date(), z = x => String(x).padStart(2, "0");
+      obj[6] = `<< /Title (${pdfEsc(pdfEnc(titulo))}) /Author (${pdfEsc(pdfEnc(autor))}) /Subject (${pdfEsc(pdfEnc(assunto || ""))}) /Creator (Entrega Facil) /Producer (Entrega Facil) /CreationDate (D:${d.getUTCFullYear()}${z(d.getUTCMonth() + 1)}${z(d.getUTCDate())}${z(d.getUTCHours())}${z(d.getUTCMinutes())}${z(d.getUTCSeconds())}Z) >>`;
+      pags.forEach((ops, i) => {
+        const pn = primeira + i * 2, cn = pn + 1, dados = ops.join("\n");
+        obj[pn] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(W)} ${n2(H)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${cn} 0 R >>`;
+        obj[cn] = `<< /Length ${dados.length} >>\nstream\n${dados}\nendstream`;
+      });
+      let out = "%PDF-1.4\n%âãÏÓ\n"; const off = [];
+      for (let i = 1; i < obj.length; i++) { off[i] = out.length; out += `${i} 0 obj\n${obj[i]}\nendobj\n`; }
+      const xr = out.length; out += `xref\n0 ${obj.length}\n0000000000 65535 f \n`;
+      for (let i = 1; i < obj.length; i++) out += `${String(off[i]).padStart(10, "0")} 00000 n \n`;
+      out += `trailer\n<< /Size ${obj.length} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xr}\n%%EOF`;
+      const u = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255; return u;
+    }
+  };
+  return api;
+}
+// Quebra um texto em linhas que caibam na largura dada
+function pdfQuebrar(s, maxW, size, negrito) {
+  const out = []; let l = "";
+  for (const w of String(s).split(/\s+/).filter(Boolean)) {
+    const t = l ? l + " " + w : w;
+    if (pdfLarg(t, size, negrito) <= maxW || !l) l = t; else { out.push(l); l = w; }
+  }
+  if (l) out.push(l); return out.length ? out : [""];
+}
+function pdfAjustar(s, maxW, size, negrito) {                  // corta com reticências se não couber
+  if (pdfLarg(s, size, negrito) <= maxW) return s;
+  let t = String(s); while (t.length > 1 && pdfLarg(t + "…", size, negrito) > maxW) t = t.slice(0, -1); return t + "…";
+}
+
+// ----- RELATÓRIO MENSAL DE PONTO (folha de ponto individual, sem localização GPS) -----
+// d: {loja, funcionario, empresa, mes "AAAA-MM", rel (ptRelatorioMes), inicio, geradoEm (Date), parametros {fim, lim, alm}}
+function ptPdfMensal(d) {
+  const doc = pdfNovo(`Relatório mensal de ponto — ${d.funcionario} — ${d.mes}`, "Entrega Fácil", "Folha de ponto individual");
+  const M = 36, W = doc.W, H = doc.H, UW = W - 2 * M, [ano, mm] = d.mes.split("-").map(Number), mesNome = MESES[mm - 1];
+  const C = {azul: "#1a6cf0", azulEsc: "#0b3d91", tinta: "#0f172a", corpo: "#1f2937", mudo: "#64748b", suave: "#94a3b8", linha: "#cbd5e1", linhaFina: "#e2e8f0", zebra: "#f8fafc", fds: "#eef1f6",
+    auto: "#e6f0ff", falta: "#fef2f2", verm: "#b91c1c", ambar: "#b45309", verde: "#15803d", cabTab: "#0f172a", tile: "#f1f5f9"};
+  const gerado = new Date(d.geradoEm || Date.now()), gb = brAgora(gerado), geradoTxt = `${fmtData(gb.iso)} às ${gb.hm}`;
+  const T = d.rel.T, linhas = d.rel.linhas, TOPO = 52, FIM_UTIL = H - 52;
+  let y = 0;
+
+  const cabecalhoPrincipal = () => {
+    doc.ret(0, 0, W, 78, {fundo: C.azul});
+    doc.ret(0, 78, W, 3, {fundo: C.azulEsc});
+    doc.texto(M, 28, pdfAjustar(d.loja, 330, 10, true).toUpperCase(), {size: 10, negrito: true, cor: "#cfe0ff"});
+    doc.texto(M, 55, "RELATÓRIO MENSAL DE PONTO", {size: 21, negrito: true, cor: "#ffffff"});
+    doc.texto(W - M, 28, "Folha de ponto individual", {size: 8.5, alinhar: "direita", cor: "#cfe0ff"});
+    doc.texto(W - M, 55, `${mesNome} / ${ano}`, {size: 15, negrito: true, alinhar: "direita", cor: "#ffffff"});
+    // cartão de identificação
+    doc.rret(M, 94, UW, 62, 6, {fundo: C.zebra, borda: C.linha});
+    const rot = (x, yy, t) => doc.texto(x, yy, t, {size: 6.8, negrito: true, cor: C.mudo});
+    rot(M + 14, 109, "FUNCIONÁRIO"); doc.texto(M + 14, 123, pdfAjustar(d.funcionario, 300, 12.5, true), {size: 12.5, negrito: true, cor: C.tinta});
+    rot(M + 340, 109, "MÊS DE REFERÊNCIA"); doc.texto(M + 340, 123, `${mesNome} de ${ano}`, {size: 11, negrito: true, cor: C.tinta});
+    rot(M + 14, 138, "EMPRESA / LOJA"); doc.texto(M + 14, 149, pdfAjustar(d.empresa || d.loja, 300, 9.5), {size: 9.5, cor: C.corpo});
+    rot(M + 340, 138, "DATA DE GERAÇÃO"); doc.texto(M + 340, 149, geradoTxt, {size: 9.5, cor: C.corpo});
+    y = 172;
+  };
+  const cabecalhoContinuacao = () => {
+    doc.ret(0, 0, W, 6, {fundo: C.azul});
+    doc.texto(M, 30, "RELATÓRIO MENSAL DE PONTO", {size: 8, negrito: true, cor: C.azul});
+    doc.texto(W - M, 30, `${d.funcionario} · ${mesNome}/${ano}`, {size: 8, alinhar: "direita", cor: C.mudo});
+    doc.linha(M, 38, W - M, 38, {cor: C.linha}); y = TOPO;
+  };
+  const nova = () => { doc.pagina(); cabecalhoContinuacao(); };
+  const garantir = h => { if (y + h > FIM_UTIL) nova(); };
+  const secao = (titulo, h = 60) => {
+    garantir(h); doc.texto(M, y + 10, titulo, {size: 10, negrito: true, cor: C.azulEsc});
+    doc.linha(M, y + 16, W - M, y + 16, {cor: C.azul, lw: 1}); y += 28;
+  };
+
+  // ---------- página 1: cabeçalho + tabela ----------
+  doc.pagina(); cabecalhoPrincipal();
+  const COLS = [{t: "Data", w: 64, a: "e"}, {t: "Entrada", w: 62, a: "c"}, {t: "Saída almoço", w: 70, a: "c"}, {t: "Volta almoço", w: 70, a: "c"}, {t: "Saída expediente", w: 80, a: "c"}, {t: "Horas", w: 46, a: "c"}, {t: "Observações", w: UW - 392, a: "e"}];
+  const xs = []; { let x = M; for (const c of COLS) { xs.push(x); x += c.w; } }
+  const RH = 15.4, HH = 22;
+  const cabTabela = () => {
+    doc.ret(M, y, UW, HH, {fundo: C.cabTab});
+    COLS.forEach((c, i) => { const cx = c.a === "c" ? xs[i] + c.w / 2 : xs[i] + 6; doc.texto(cx, y + 14.5, c.t, {size: 8, negrito: true, cor: "#ffffff", alinhar: c.a === "c" ? "centro" : "esquerda"}); });
+    y += HH;
+  };
+  const yTab0 = y; cabTabela();
+  const tag = {M: C.mudo, A: C.azul, C: C.ambar};
+  const celula = (i, yy, reg, existe) => {                   // horário + marca discreta (M/A/C); automático ganha fundo azul claro
+    const c = COLS[i], cx = xs[i] + c.w / 2;
+    if (!reg) { if (existe) doc.texto(cx, yy + 10.6, "—", {size: 9, cor: C.suave, alinhar: "centro"}); return; }
+    if (reg.o === "A") doc.ret(xs[i] + .5, yy + .5, c.w - 1, RH - 1, {fundo: C.auto});
+    const wt = pdfLarg(reg.hm, 8.8, true), wg = pdfLarg(reg.o, 6, true), x0 = cx - (wt + 2.5 + wg) / 2;
+    doc.texto(x0, yy + 10.6, reg.hm, {size: 8.8, negrito: reg.o !== "A", italico: reg.o === "A", cor: reg.o === "A" ? C.azulEsc : C.tinta});
+    doc.texto(x0 + wt + 2.5, yy + 7.6, reg.o, {size: 6, negrito: true, cor: tag[reg.o]});
+  };
+  linhas.forEach((L, k) => {
+    if (y + RH > FIM_UTIL) { doc.linha(M, y, W - M, y, {cor: C.linha}); nova(); cabTabela(); }
+    const yy = y, fds = L.dow === 0 || L.dow === 6, cal = L.calc, cobra = !L.futuro && !L.antes && !L.semExp && !(L.st.folga?.status === "aprovada");
+    doc.ret(M, yy, UW, RH, {fundo: L.falta ? C.falta : fds ? C.fds : (k % 2 ? C.zebra : "#ffffff")});
+    doc.texto(xs[0] + 6, yy + 10.6, `${p2(+L.iso.slice(8))}/${L.iso.slice(5, 7)}`, {size: 8.8, negrito: true, cor: fds ? C.mudo : C.tinta});
+    doc.texto(xs[0] + 34, yy + 10.6, PT_DIAS[L.dow], {size: 7.5, cor: fds ? C.suave : C.mudo});
+    if (!L.futuro && !L.antes) {
+      const dia6 = L.dow === 6;
+      celula(1, yy, cal.ent, cobra); celula(2, yy, cal.alm, cobra && !dia6 && !!cal.ent);
+      celula(3, yy, cal.vol, cobra && !dia6); celula(4, yy, cal.sai, cobra && !dia6 && !!cal.ent && L.iso < d.hojeIso);
+      if (cal.minTrab != null) doc.texto(xs[5] + COLS[5].w / 2, yy + 10.6, minHoras(cal.minTrab), {size: 8.8, negrito: true, cor: C.tinta, alinhar: "centro"});
+      const obs = L.obs.filter(x => x !== "—").join(" · ");
+      if (obs) doc.texto(xs[6] + 6, yy + 10.4, pdfAjustar(obs, COLS[6].w - 10, 7.4, L.falta), {size: 7.4, negrito: !!L.falta, cor: L.falta ? C.verm : (/Revisão|Pendência|incompleto|Sem volta/.test(obs) ? C.ambar : C.mudo)});
+    } else if (L.antes && !L.futuro) doc.texto(xs[6] + 6, yy + 10.4, "Antes do início do controle", {size: 7.2, italico: true, cor: C.suave});
+    doc.linha(M, yy + RH, W - M, yy + RH, {cor: C.linhaFina, lw: .5}); y += RH;
+  });
+  // grade vertical e moldura da tabela
+  { const yTop = yTab0 + HH, yBot = y; for (let i = 1; i < COLS.length; i++) doc.linha(xs[i], yTop, xs[i], yBot, {cor: C.linhaFina, lw: .5}); doc.ret(M, yTab0, UW, yBot - yTab0, {borda: C.linha, lw: .8}); }
+  y += 10;
+
+  // ---------- legenda ----------
+  garantir(58);
+  { let x = M; const item = (g, t) => { doc.texto(x, y + 8, g, {size: 8, negrito: true, cor: tag[g]}); const w = doc.texto(x + 11, y + 8, t, {size: 7.6, cor: C.corpo}); x += 11 + w + 16; };
+    item("M", "Registro manual (batido pelo funcionário)"); item("A", "Registro automático (calculado pelo sistema)"); item("C", "Corrigido/lançado administrativamente");
+    y += 14; const P = d.parametros;
+    const nota = `Horários automáticos: saída para almoço = horário da volta - ${P ? Math.floor(P.alm / 60) + "h" + (P.alm % 60 ? p2(P.alm % 60) : "") : "duração do almoço"}; saída do expediente consolidada às ${P ? minHm(P.fim) : "18:00"} quando não há saída extraordinária registrada até ${P ? minHm(P.lim) : "19:30"}. Parâmetros vigentes em cada jornada. Horários automáticos aparecem em itálico com fundo azul claro. "—" indica ausência de registro.`;
+    for (const l of pdfQuebrar(nota, UW, 7.2)) { doc.texto(M, y + 7, l, {size: 7.2, cor: C.mudo}); y += 9.4; }
+    y += 8; }
+
+  // ---------- resumo ----------
+  secao("RESUMO DO MÊS", 190);
+  { const tiles = [
+      ["Dias úteis no período", String(T.diasUteis)], ["Total de dias registrados", String(T.registrados)], ["Jornadas completas", String(T.completas)], ["Dias sem registro (faltas)", String(T.faltas), T.faltas ? C.verm : null],
+      ["Horas trabalhadas*", minHoras(T.minTrab)], ["Horas extraordinárias", minHoras(T.minExtra), T.minExtra ? C.azulEsc : null], ["Atrasos na entrada", String(T.atrasos), T.atrasos ? C.ambar : null], ["Dias justificados", String(T.justificados)],
+      ["Folgas aprovadas", String(T.folgas)], ["Registros incompletos", String(T.incompletos), T.incompletos ? C.ambar : null], ["Revisões pendentes", String(T.revisoes), T.revisoes ? C.ambar : null], ["Ocorrências a conferir", String(T.listaOcorr.filter(o => o.nivel === "alerta").length), T.listaOcorr.some(o => o.nivel === "alerta") ? C.ambar : null]];
+    const tw = (UW - 30) / 4, th = 44;
+    tiles.forEach((t, i) => { const col = i % 4, lin = Math.floor(i / 4), tx = M + col * (tw + 10), ty = y + lin * (th + 8);
+      doc.rret(tx, ty, tw, th, 5, {fundo: C.tile});
+      doc.texto(tx + 10, ty + 24, t[1], {size: 16, negrito: true, cor: t[2] || C.tinta});
+      doc.texto(tx + 10, ty + 37, pdfAjustar(t[0], tw - 16, 7), {size: 7, cor: C.mudo}); });
+    y += 3 * (th + 8) + 2; }
+  for (const l of pdfQuebrar(`* Horas trabalhadas = saída - entrada - intervalo de almoço, somadas apenas nos dias que têm entrada, volta do almoço e saída; dias sem esses dados não entram no total (nada é estimado). Dias úteis: segunda a sábado, exceto feriados, folgas aprovadas e dias anteriores ao início do controle (${fmtData(d.inicio)}). Horas extraordinárias = tempo entre o horário padrão de saída e a saída extraordinária registrada.`, UW, 7.2)) { garantir(10); doc.texto(M, y + 7, l, {size: 7.2, cor: C.mudo}); y += 9.4; }
+  y += 8;
+
+  // ---------- horas extraordinárias ----------
+  secao("HORAS EXTRAORDINÁRIAS", 70);
+  if (!T.listaExtras.length) { doc.texto(M, y + 8, "Nenhuma hora extraordinária identificada no período.", {size: 9, cor: C.mudo}); y += 20; }
+  else {
+    const cw = [90, 110, 90, 120]; let xx = M; const cx2 = cw.map(w => { const v = xx; xx += w; return v; });
+    garantir(30); doc.ret(M, y, 410, 18, {fundo: C.cabTab});
+    ["Data", "Saída registrada", "Origem", "Tempo extra"].forEach((t, i) => doc.texto(cx2[i] + 6, y + 12.3, t, {size: 7.8, negrito: true, cor: "#ffffff"})); y += 18;
+    T.listaExtras.forEach((e, i) => { garantir(16); doc.ret(M, y, 410, 15, {fundo: i % 2 ? C.zebra : "#ffffff"});
+      doc.texto(cx2[0] + 6, y + 10.6, `${fmtData(e.iso).slice(0, 5)}  ${PT_DIAS[dowIso(e.iso)]}`, {size: 8.6, cor: C.tinta}); doc.texto(cx2[1] + 6, y + 10.6, e.sai, {size: 8.6, negrito: true, cor: C.tinta});
+      doc.texto(cx2[2] + 6, y + 10.6, e.o === "M" ? "Manual (M)" : e.o === "C" ? "Corrigida (C)" : "Automática (A)", {size: 8.2, cor: C.corpo}); doc.texto(cx2[3] + 6, y + 10.6, minHoras(e.min), {size: 8.6, negrito: true, cor: C.azulEsc});
+      doc.linha(M, y + 15, M + 410, y + 15, {cor: C.linhaFina, lw: .5}); y += 15; });
+    garantir(18); doc.ret(M, y, 410, 17, {fundo: C.tile}); doc.texto(M + 6, y + 11.6, "TOTAL DE HORAS EXTRAORDINÁRIAS", {size: 7.8, negrito: true, cor: C.tinta}); doc.texto(cx2[3] + 6, y + 11.6, minHoras(T.minExtra), {size: 9, negrito: true, cor: C.azulEsc}); y += 25;
+  }
+
+  // ---------- faltas ----------
+  secao("DIAS SEM REGISTRO (FALTAS)", 60);
+  if (!T.listaFaltas.length) { doc.texto(M, y + 8, "Nenhum dia útil sem registro no período.", {size: 9, cor: C.mudo}); y += 20; }
+  else {
+    const txt = T.listaFaltas.map(i => `${fmtData(i).slice(0, 5)} (${PT_DIAS[dowIso(i)]})`).join(" · ");
+    for (const l of pdfQuebrar(txt, UW, 9)) { garantir(14); doc.texto(M, y + 9, l, {size: 9, negrito: true, cor: C.verm}); y += 13; }
+    doc.texto(M, y + 9, `Total: ${T.faltas} dia(s). Dias com folga aprovada, feriados, domingos e dias justificados não entram nessa contagem.`, {size: 7.6, cor: C.mudo}); y += 20;
+  }
+
+  // ---------- ocorrências ----------
+  secao("OCORRÊNCIAS E INCONSISTÊNCIAS", 60);
+  if (!T.listaOcorr.length) { doc.texto(M, y + 8, "Nenhuma ocorrência registrada no período.", {size: 9, cor: C.mudo}); y += 20; }
+  else for (const o of T.listaOcorr) {
+    const ls = pdfQuebrar(o.txt, UW - 62, 8.2), h = ls.length * 10.4 + 4; garantir(h + 2);
+    doc.ret(M, y + 2, 3, h - 4, {fundo: o.nivel === "alerta" ? C.ambar : C.suave});
+    doc.texto(M + 9, y + 9.6, `${fmtData(o.iso).slice(0, 5)} ${PT_DIAS[dowIso(o.iso)]}`, {size: 8, negrito: true, cor: C.tinta});
+    ls.forEach((l, i) => doc.texto(M + 62, y + 9.6 + i * 10.4, l, {size: 8.2, cor: C.corpo})); y += h;
+  }
+  y += 8;
+
+  // ---------- assinaturas ----------
+  garantir(128); y += 6;
+  doc.texto(M, y + 8, "CONFERÊNCIA E ASSINATURAS", {size: 10, negrito: true, cor: C.azulEsc}); doc.linha(M, y + 14, W - M, y + 14, {cor: C.azul, lw: 1}); y += 26;
+  doc.texto(M, y + 8, "Declaro que conferi os registros acima e que as informações correspondem à minha jornada no período.", {size: 8, italico: true, cor: C.mudo}); y += 52;
+  const sw = (UW - 40) / 2;
+  doc.linha(M, y, M + sw, y, {cor: C.tinta, lw: .8}); doc.linha(W - M - sw, y, W - M, y, {cor: C.tinta, lw: .8});
+  doc.texto(M + sw / 2, y + 11, "Assinatura do funcionário", {size: 8.4, negrito: true, alinhar: "centro", cor: C.tinta}); doc.texto(W - M - sw / 2, y + 11, "Assinatura do responsável", {size: 8.4, negrito: true, alinhar: "centro", cor: C.tinta});
+  doc.texto(M + sw / 2, y + 22, pdfAjustar(d.funcionario, sw - 10, 8), {size: 8, alinhar: "centro", cor: C.mudo}); doc.texto(W - M - sw / 2, y + 22, "Nome / cargo do responsável", {size: 8, alinhar: "centro", cor: C.mudo});
+  doc.texto(M, y + 44, "Data: ____ / ____ / ________", {size: 8.4, cor: C.corpo}); doc.texto(W - M - sw, y + 44, "Data: ____ / ____ / ________", {size: 8.4, cor: C.corpo});
+
+  // ---------- rodapé com numeração em todas as páginas ----------
+  const N = doc.total();
+  for (let i = 0; i < N; i++) doc.emPagina(i, () => {
+    doc.linha(M, H - 40, W - M, H - 40, {cor: C.linha}); doc.texto(M, H - 28, "Entrega Fácil · Controle de ponto", {size: 7.4, cor: C.mudo});
+    doc.texto(W / 2, H - 28, `${pdfAjustar(d.funcionario, 230, 7.4)} · ${mesNome}/${ano}`, {size: 7.4, alinhar: "centro", cor: C.mudo});
+    doc.texto(W - M, H - 28, `Página ${i + 1} de ${N}`, {size: 7.4, negrito: true, alinhar: "direita", cor: C.corpo});
+    doc.texto(M, H - 18, `Documento gerado em ${geradoTxt}`, {size: 6.8, cor: C.suave});
+  });
+  return doc.gerar();
+}
+// PDF-END
+
+// ----- telas do funcionário -----
+function ptTagHtml(o) { return o ? `<span class="pt-tag ${o.toLowerCase()}" title="${o === "M" ? "Registro manual" : o === "A" ? "Registro automático (calculado)" : "Corrigido pelo administrador"}">${o}</span>` : ""; }
 function ptDiaHtml(iso) {
-  const ctx = ptCtxUsuario(), s = ptStatusDia(iso, pt.pontos, pt.just, ctx), b = brAgora();
+  const ctx = ptCtxUsuario(), s = ptStatusDia(iso, pt.pontos, pt.just, ctx), b = brAgora(), calc = ptDiaCalc(iso, pt.pontos, ctx, pt.just);
   let h = `<p class="resdia"><b>${esc(ptDiaCurto(iso))}</b>${s.rot ? `<span class="chip ${PT_CHIP[s.cor]}">${esc(s.rot)}</span>` : ""}</p>`;
-  h += s.itens.map(i => {
-    const cls = i.est === "ok" ? "ok" : i.est === "just" ? "am" : (i.est === "sem_just" || (i.est === "falta" && iso < b.iso)) ? "vm" : "";
-    const det = ptDetalheReg(i.p, i.j) || (i.est === "falta" ? (iso < b.iso ? "Não registrado" : "Ainda não registrado") : "");
-    return `<div class="pt-lin ${cls}"><div><b>${PT_NOME[i.alvo]}</b>${det ? `<br><span class="mut peq">${esc(det)}</span>` : ""}</div><span class="pt-h">${i.p ? esc(i.p.hora) : "—"}</span></div>`;
-  }).join("");
+  const linha = (cls, nome, det, hm, tag) => `<div class="pt-lin ${cls}"><div><b>${nome}</b> ${tag}${det ? `<br><span class="mut peq">${esc(det)}</span>` : ""}</div><span class="pt-h">${hm ? esc(hm) : "—"}</span></div>`;
+  const it = a => s.itens.find(i => i.alvo === a);
+  const cl = i => !i ? "" : i.est === "ok" ? "ok" : i.est === "just" ? "am" : (i.est === "sem_just" || (i.est === "falta" && iso < b.iso)) ? "vm" : "";
+  const det = (i, vazio) => i ? (ptDetalheReg(i.p, i.j) || (i.est === "falta" ? vazio : "")) : "";
+  const ie = it("entrada"), iv = it("volta");
+  if (ie) h += linha(cl(ie), PT_NOME.entrada, det(ie, iso < b.iso ? "Não registrado" : "Ainda não registrado"), ie.p?.hora, ptTagHtml(calc.ent?.o));
+  if (calc.alm) h += linha("ok", PT_NOME.almoco, calc.alm.o === "A" ? `calculado automaticamente: volta − ${Math.floor(calc.alm.dur / 60)}h${p2(calc.alm.dur % 60)}` : "ajustado pelo administrador", calc.alm.hm, ptTagHtml(calc.alm.o));
+  if (iv) h += linha(cl(iv), PT_NOME.volta, det(iv, iso < b.iso ? "Não registrado" : "Ainda não registrado"), iv.p?.hora, ptTagHtml(calc.vol?.o));
+  if (calc.sai) {
+    const ex = calc.sai.p;
+    h += linha("ok", PT_NOME.saida, calc.sai.tipo === "auto" ? `consolidada automaticamente às ${calc.sai.hm} (não houve saída extraordinária)` : calc.sai.tipo === "adm" ? "definida pelo administrador" : [ptDetalheReg(ex, null), "saída extraordinária"].filter(Boolean).join(" · "), calc.sai.hm, ptTagHtml(calc.sai.o));
+  } else if (calc.snap && calc.ent && iso === b.iso) h += linha("", PT_NOME.saida, `será consolidada às ${minHm(calc.snap.fim)} se não houver saída extraordinária`, "", "");
+  if (calc.revisao) h += `<p class="aviso">🕒 Sua saída extraordinária das <b>${esc(calc.revisao.hm)}</b> foi registrada depois do limite. A saída das ${minHm(calc.snap.fim)} foi mantida e o administrador vai revisar.</p>`;
   const f = pt.just.find(x => x.data === iso && x.alvo === "folga");
   if (f) h += `<p class="aviso ${f.status === "aprovada" ? "az" : f.status === "recusada" ? "ro" : ""}">${f.status === "aprovada" ? "✅ Folga aprovada pelo administrador." : f.status === "recusada" ? "⛔ Folga não aprovada pelo administrador." : "🕒 Folga pedida. Aguardando a aprovação do administrador."}${f.pendente ? " (ainda não enviada)" : ""}<br><span class="peq">${esc(f.motivo)}${f.texto ? " — " + esc(f.texto) : ""}</span></p>`
     + (f.status === "pendente" ? '<button class="btn" data-act="cancelar">Cancelar pedido de folga</button>' : "");
@@ -1683,12 +2103,21 @@ function ptDiaHtml(iso) {
 function montarPonto(root) {
   if (!ptUI) { const b = brAgora(); ptUI = {y: +b.iso.slice(0, 4), m: +b.iso.slice(5, 7) - 1, sel: b.iso}; }
   const heroHtml = () => {
-    const b = brAgora(), dow = dowIso(b.iso), tipo = ptTipoAgora(b, dow), R = pt.pontos.filter(x => x.data === b.iso);
-    const feito = R.find(x => x.tipo === tipo), e = R.find(x => x.tipo === "entrada"), v = R.find(x => x.tipo === "volta"), rot = tipo === "entrada" ? "entrada" : "volta do almoço";
-    const pill = (n, x) => `<div class="pt-pill">${n}<b>${x ? esc(x.hora) + (x.pendente ? " ⏳" : "") : "—"}</b></div>`;
+    const b = brAgora(), dow = dowIso(b.iso), J = ptJ(), calc = ptDiaCalc(b.iso, pt.pontos, ptCtxUsuario(), pt.just), R = pt.pontos.filter(x => x.data === b.iso && !x.anulado);
+    const rg = t => R.find(x => x.tipo === t);
+    const botao = (acao, rotulo) => {
+      const feito = rg(acao), imp = feito ? "" : ptValidarAcao(acao, b.iso, b.min, pt.pontos, J);
+      return `<button class="pt-go${feito ? " feito" : ""}" data-act="reg" data-a="${acao}"${feito || imp ? " disabled" : ""}>${PT_ICONE}<span>${feito ? `✓ ${rotulo} registrada às ${esc(feito.hora)}${feito.pendente ? " ⏳" : ""}` : `Registrar ${rotulo.toLowerCase()}`}</span></button>${imp && !feito ? `<div class="pt-dica">${esc(imp)}</div>` : ""}`;
+    };
+    const pill = (n, hm, tag) => `<div class="pt-pill">${n}<b>${hm ? esc(hm) : "—"}${tag ? ptTagHtml(tag) : ""}</b></div>`;
+    let nota = "";
+    if (dow !== 6 && calc.snap && rg("entrada") && !calc.sai && !calc.revisao) nota = `Seu expediente normal será consolidado às ${minHm(calc.snap.fim)}, caso não exista registro de saída extraordinária.${b.min >= J.liberaMin ? ` A partir das ${minHm(J.liberaMin)} você já está liberado para encerrar; não precisa abrir o aplicativo para bater a saída.` : ""}`;
+    else if (calc.sai?.tipo === "auto") nota = `Expediente consolidado automaticamente às ${calc.sai.hm}.`;
+    else if (calc.revisao) nota = `Sua saída das ${calc.revisao.hm} ficou fora do prazo e está em revisão do administrador; a saída das ${minHm(calc.snap.fim)} foi mantida.`;
     return `<div class="pt-ext">${esc(ptUp(ptDiaLongo(b.iso)))}</div><div class="pt-hora">${b.hm}</div>
-      <button class="pt-go" data-act="reg"${feito ? " disabled" : ""}>${PT_ICONE}<span>${feito ? `✓ ${ptUp(rot)} registrada às ${esc(feito.hora)}` : `Registrar ${rot}`}</span></button>
-      <div class="pt-pills">${pill("Entrada", e)}${dow === 6 ? "" : pill("Volta do almoço", v)}</div>`;
+      ${botao("entrada", "Entrada")}${dow === 6 ? "" : botao("volta", "Volta do almoço") + botao("saida_extra", "Saída extraordinária")}
+      <div class="pt-pills">${pill("Entrada", calc.ent?.hm, calc.ent?.o)}${dow === 6 ? "" : pill("Saída almoço", calc.alm?.hm, calc.alm?.o) + pill("Volta", calc.vol?.hm, calc.vol?.o) + pill("Saída", calc.sai?.hm, calc.sai?.o)}</div>
+      ${nota ? `<p class="pt-nota">${esc(nota)}</p>` : ""}`;
   };
   const draw = () => {
     const b = brAgora(), ctx = ptCtxUsuario(), corDe = iso => ptStatusDia(iso, pt.pontos, pt.just, ctx).cor;
@@ -1706,7 +2135,7 @@ function montarPonto(root) {
     if (t.dataset.act === "hoje") { const b = brAgora(); ptUI = {y: +b.iso.slice(0, 4), m: +b.iso.slice(5, 7) - 1, sel: b.iso}; draw(); }
     else if (t.dataset.dia) { ptUI.sel = t.dataset.dia; draw(); }
     else if (t.dataset.mes) { ptUI.m += +t.dataset.mes; if (ptUI.m < 0) { ptUI.m = 11; ptUI.y--; } if (ptUI.m > 11) { ptUI.m = 0; ptUI.y++; } draw(); }
-    else if (t.dataset.act === "reg") ptRegistrar();
+    else if (t.dataset.act === "reg") ptRegistrar(t.dataset.a);
     else if (t.dataset.act === "just") ptAbrirJust(ptUI.sel);
     else if (t.dataset.act === "cancelar") { const f = pt.just.find(x => x.data === ptUI.sel && x.alvo === "folga" && x.status === "pendente"); if (f) ptCancelarFolga(f); }
     else if (t.dataset.act === "sync") { sincronizar(true).catch(() => {}); }
@@ -1718,110 +2147,348 @@ function montarPonto(root) {
   ptCarregar().then(() => ptRedesenharSeAberto()).catch(() => {});
 }
 
+
 // ----- painel do administrador -----
 function ptBaixar(nome, texto, tipo) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([texto], {type: tipo})); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+const ptSlug = s => String(s || "funcionario").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().slice(0, 40) || "funcionario";
+const ptMapaUrl = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
+const ptCsvTxt = linhas => "\ufeff" + linhas.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+const ptGeoCache = new Map();
+async function ptGeocodificar(lat, lng) {            // endereço aproximado (geocodificação reversa OpenStreetMap/Nominatim), só quando o administrador pede
+  const k = lat.toFixed(5) + "," + lng.toFixed(5); if (ptGeoCache.has(k)) return ptGeoCache.get(k);
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=pt-BR&lat=${lat}&lon=${lng}`, {signal: c.signal, headers: {Accept: "application/json"}});
+    if (!r.ok) throw new Error("HTTP " + r.status); const j = await r.json(); const e = j.display_name || ""; if (!e) throw new Error("sem endereço"); ptGeoCache.set(k, e); return e;
+  } finally { clearTimeout(t); }
+}
+function ptEntregarPdf(bytes, nome) {                // o toque do administrador (gesto do usuário) garante que o download/abertura não seja bloqueado
+  const url = URL.createObjectURL(new Blob([bytes], {type: "application/pdf"}));
+  const s = abrirModal(`<h2>Relatório pronto</h2><p class="mut peq">${esc(nome)} · ${(bytes.length / 1024).toFixed(0)} KB</p>
+    <a class="btn pri" href="${url}" download="${esc(nome)}" style="display:flex;margin:8px 0">⬇ Baixar PDF</a><a class="btn" href="${url}" target="_blank" rel="noopener" style="display:flex;margin:8px 0">👁 Abrir para visualizar</a><button class="btn" id="pdf-x" style="width:100%">Fechar</button>`);
+  s.querySelector("#pdf-x").onclick = () => { fecharModal(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+}
+
 async function painelPonto(root, base, falha, voltar) {
   const hoje = brAgora().iso;
-  let mes = hoje.slice(0, 7), us = [], D = {pontos: [], just: [], pend: []}, cfg = {}, sel = hoje, uSel = null;
+  let mes = hoje.slice(0, 7), us = [], D = {pontos: [], just: [], pend: [], rev: []}, cfg = {}, sel = hoje, uSel = null, uPdf = "";
   const tela = (html, vt) => { base(html); painelVoltar = vt || voltar; };
   const fer = () => new Set(cfg.feriados || []);
-  const ctxDe = u => ({hojeIso: hoje, agoraMin: 0, inicio: ptInicioEfetivo(cfg.inicio || hoje, [], criadoMsDe(u)), feriados: fer()});
-  const regs = u => ({P: D.pontos.filter(x => x.userId === u.uid), J: D.just.filter(x => x.userId === u.uid)});
+  const ctxDe = u => ({hojeIso: hoje, agoraMin: brAgora().min, inicio: ptInicioEfetivo(cfg.inicio || hoje, [], criadoMsDe(u)), feriados: fer()});
+  const regs = u => ({P: D.pontos.filter(x => x.userId === u.uid), J: D.just.filter(x => x.userId === u.uid)});   // P inclui os anulados (só para histórico)
+  const adm = () => ({uid: auth.currentUser.uid, nome: perfil?.nome || "Administrador"});
   const carregar = async () => {
     exigirAdmin(); const g = admGen, ini = mes + "-01", fim = mes + "-31";
-    const [u, a, b, c, d] = await Promise.all([
+    const [u, a, b, c, d, e] = await Promise.all([
       admCarregarUsuarios(),
       F.getDocs(F.query(F.collection(db, "pontos"), F.where("data", ">=", ini), F.where("data", "<=", fim))),
       F.getDocs(F.query(F.collection(db, "ponto_just"), F.where("data", ">=", ini), F.where("data", "<=", fim))),
       F.getDocs(F.query(F.collection(db, "ponto_just"), F.where("status", "==", "pendente"))),
-      F.getDoc(F.doc(db, "ponto_config", "geral"))]);
+      F.getDoc(F.doc(db, "ponto_config", "geral")),
+      F.getDocs(F.query(F.collection(db, "pontos"), F.where("tipo", "==", "saida_extra"), F.where("atrasado", "==", true)))]);   // saídas fora do prazo (de qualquer mês) para a fila de revisão
     if (g !== admGen || !u) return false;
-    us = [...u].sort((x, y) => (x.nome || "").localeCompare(y.nome || "")); D = {pontos: mapear(a), just: mapear(b), pend: mapear(c)}; cfg = d.exists() ? d.data() : {};
+    us = [...u].sort((x, y) => (x.nome || "").localeCompare(y.nome || "")); D = {pontos: mapear(a), just: mapear(b), pend: mapear(c), rev: []}; cfg = d.exists() ? d.data() : {};
+    for (const x of mapear(e)) {                                   // pendente = sem decisão e sem saída lançada pelo administrador naquele dia
+      if (x.revisao || x.anulado) continue;
+      const sd = await F.getDoc(F.doc(db, "pontos", `${x.userId}_${x.data}_saida`)).catch(() => null);
+      if (!sd?.exists() || sd.data().anulado) D.rev.push(x);
+      if (g !== admGen) return false;
+    }
+    D.rev.sort((p, q) => p.data.localeCompare(q.data));
     return true;
   };
   const decidir = (id, status) => F.updateDoc(F.doc(db, "ponto_just", id), {status, decididoEm: F.serverTimestamp()});
+
+  // ----- pedido de justificativa (toda alteração administrativa exige) -----
+  const pedir = ({titulo, aviso, comHora, hora, ok, perigo}) => new Promise(res => {
+    const s = abrirModal(`<h2>${esc(titulo)}</h2>${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ""}${comHora ? `<label>Horário<input type="time" id="m-h" value="${esc(hora || "")}"></label>` : ""}
+      <label>Justificativa (obrigatória)<textarea id="m-j" rows="3" placeholder="Explique o motivo da alteração"></textarea></label><p class="err" id="m-e"></p>
+      <div class="row"><button class="btn" id="m-x">Cancelar</button><button class="btn ${perigo ? "red" : "pri"}" id="m-ok">${esc(ok)}</button></div>`);
+    modalAoVoltar = () => res(null);
+    s.querySelector("#m-x").onclick = () => { fecharModal(); res(null); };
+    s.querySelector("#m-ok").onclick = () => {
+      const h = comHora ? s.querySelector("#m-h").value : null, j = s.querySelector("#m-j").value.trim(), e = s.querySelector("#m-e");
+      if (comHora && !/^\d\d:\d\d$/.test(h)) { e.textContent = "Informe o horário."; return; }
+      if (j.length < 5) { e.textContent = "Escreva a justificativa (mínimo de 5 letras)."; return; }
+      fecharModal(); res({hora: h, just: j.slice(0, 300)});
+    };
+  });
+  // ----- gravações administrativas: SEMPRE preservam o original e deixam rastro em ponto_log (nada é apagado) -----
+  const logar = (b, o) => b.set(F.doc(F.collection(db, "ponto_log")), {...o, adminUid: adm().uid, adminNome: adm().nome, em: F.serverTimestamp()});
+  const montar = (b, u, iso, tipo, acao, {hora, just}) => {
+    const {uid, nome} = adm(), J = ptJornada(cfg), id = `${u.uid}_${iso}_${tipo}`, ref = F.doc(db, "pontos", id), ant = D.pontos.find(x => x.id === id);
+    const antes = ant ? {hora: ant.hora, origem: ant.origem || "", corrigido: !!ant.corrigido, anulado: !!ant.anulado} : null; let depois;
+    if (acao === "anular") {
+      b.update(ref, {anulado: true, anuladoEm: F.serverTimestamp(), anuladoPor: uid, anuladoPorNome: nome, anuladoJust: just}); depois = {hora: ant.hora, anulado: true};
+    } else if (!ant) {                                              // lançamento novo (origem "admin" = identificado como administrativo)
+      const dur = J.almocoMin;
+      b.set(ref, {userId: u.uid, userNome: u.nome, data: iso, tipo, hora, batidoEm: ptEmDate(iso, hora), criadoEm: F.serverTimestamp(), origem: "admin", atrasado: false, semLocal: false, exigeJust: false,
+        admJust: just, admUid: uid, admNome: nome, ...(["entrada", "volta"].includes(tipo) ? ptSnapshot(J) : {}), ...(tipo === "volta" && hmMin(hora) - dur >= 0 ? {almocoHm: minHm(hmMin(hora) - dur)} : {})}); depois = {hora, origem: "admin"};
+    } else {                                                        // correção (ou reativação de um registro anulado): guarda a hora original
+      const dur = ant.almMin ?? J.almocoMin;
+      b.update(ref, {hora, corrigido: true, horaOriginal: ant.horaOriginal || ant.hora, corrigidoEm: F.serverTimestamp(), corrigidoPor: uid, corrigidoPorNome: nome, corrJust: just,
+        ...(ant.anulado ? {anulado: false} : {}), ...(tipo === "volta" && hmMin(hora) - dur >= 0 ? {almocoHm: minHm(hmMin(hora) - dur)} : {})}); depois = {hora, corrigido: true};
+    }
+    logar(b, {userId: u.uid, userNome: u.nome, data: iso, tipo, acao: acao === "anular" ? "anular" : (!ant ? "lancar" : ant.anulado ? "reativar" : "corrigir"), antes, depois, just});
+  };
+  const gravar = async (fn, msg) => { exigirAdmin(); const b = F.writeBatch(db); fn(b); await comTempo(b.commit(), 15000, "Tempo esgotado: a alteração NÃO foi confirmada."); toast(msg || "Salvo."); };
+
+  // ----- relatório em PDF -----
+  const gerarPdf = async u => {
+    const {P, J} = regs(u), ctx = ctxDe(u), jn = ptJornada(cfg), rel = ptRelatorioMes(mes, P, J, ctx);
+    let par = null; for (const L of rel.linhas) if (L.calc.snap) par = L.calc.snap;
+    const bytes = ptPdfMensal({loja: jn.loja || u.empresa || "Entrega Fácil", funcionario: u.nome || "Funcionário", empresa: u.empresa || jn.loja || "", mes, rel, inicio: ctx.inicio, geradoEm: new Date(), hojeIso: hoje,
+      parametros: par ? {fim: par.fim, lim: par.lim, alm: par.alm} : {fim: jn.fimMin, lim: jn.limiteMin, alm: jn.almocoMin}});
+    ptEntregarPdf(bytes, `ponto_${ptSlug(u.nome)}_${mes}.pdf`);
+  };
   const csv = linhas => {
     const SIT = {pv: "Em dia", pa: "Justificado", pr: "Pendente / falta", pb: "Folga / sem expediente", pg: "Em andamento", pn: ""};
-    const rows = [["Funcionário", "Data", "Dia", "Situação", "Entrada", "Volta do almoço", "Atraso", "Justificativas"]];
-    linhas.forEach(({u, r}) => r.dias.forEach(d => {
-      const e = d.itens.find(i => i.alvo === "entrada"), v = d.itens.find(i => i.alvo === "volta");
-      rows.push([u.nome, fmtData(d.iso), PT_DIAS[dowIso(d.iso)], SIT[d.cor] + (d.folga ? ` (folga ${d.folga.status})` : ""), e?.p?.hora || "", v?.p?.hora || "", e?.p?.atrasado ? "sim" : "", d.itens.map(i => i.j ? `${PT_NOME[i.alvo]}: ${i.j.motivo}${i.j.texto ? " - " + i.j.texto : ""}` : "").filter(Boolean).join(" | ")]);
+    const rows = [["Funcionário", "Data", "Dia", "Situação", "Entrada", "Saída almoço", "Volta almoço", "Saída expediente", "Horas trabalhadas", "Horas extras", "Atraso", "Justificativas", "Ocorrências"]];
+    const h = (r) => r ? `${r.hm} (${r.o})` : "";
+    linhas.forEach(({u, rel}) => rel.linhas.forEach(L => {
+      if (L.futuro) return; const c = L.calc, st = L.st;
+      rows.push([u.nome, fmtData(L.iso), PT_DIAS[L.dow], (SIT[st.cor] || "") + (st.folga ? ` (folga ${st.folga.status})` : ""), h(c.ent), h(c.alm), h(c.vol), h(c.sai), c.minTrab != null ? minHoras(c.minTrab) : "", c.minExtra ? minHoras(c.minExtra) : "",
+        c.ent?.p?.atrasado ? "sim" : "", st.itens.map(i => i.j ? `${PT_NOME[i.alvo]}: ${i.j.motivo}${i.j.texto ? " - " + i.j.texto : ""}` : "").filter(Boolean).join(" | "), c.ocorr.filter(o => o.nivel === "alerta").map(o => o.txt).join(" | ")]);
     }));
-    ptBaixar(`ponto-${mes}.csv`, "\ufeff" + rows.map(r => r.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv;charset=utf-8");
+    ptBaixar(`ponto-${mes}.csv`, ptCsvTxt(rows), "text/csv;charset=utf-8");
   };
+
+  // ============ TELA PRINCIPAL ============
   const principal = async () => {
     tela('<p class="vazio">Carregando ponto…</p>');
     try { if (!await carregar()) return; } catch (e) { falha(e, principal); return; }
-    const linhas = us.map(u => { const {P, J} = regs(u); return {u, r: ptResumoMes(mes, P, J, ctxDe(u))}; });
+    const jn = ptJornada(cfg), anoAtual = +hoje.slice(0, 4), [anoSel, mesSel] = mes.split("-").map(Number);
+    const rels = us.map(u => { const {P, J} = regs(u), ctx = ctxDe(u); return {u, r: ptResumoMes(mes, P, J, ctx), rel: ptRelatorioMes(mes, P, J, ctx)}; });
+    if (!uPdf || !us.some(x => x.uid === uPdf)) uPdf = us[0]?.uid || "";
     const pend = D.pend.sort((a, b) => a.data.localeCompare(b.data)).map(j => `<div class="box"><b>${esc(j.userNome || "?")}</b> pediu folga em <b>${esc(ptDiaCurto(j.data))}</b><br><span class="mut peq">${esc(j.motivo)}${j.texto ? " — " + esc(j.texto) : ""}</span><div class="row"><button class="btn vd" data-ap="${esc(j.id)}">Aprovar</button><button class="btn red" data-rc="${esc(j.id)}">Recusar</button></div></div>`).join("");
-    const hojeHtml = mes === hoje.slice(0, 7) ? '<h2>Hoje</h2>' + us.map(u => { const {P} = regs(u), e = P.find(x => x.data === hoje && x.tipo === "entrada"), v = P.find(x => x.data === hoje && x.tipo === "volta");
-      return `<div class="pt-lin ${e ? "ok" : ""}"><div><b>${esc(u.nome)}</b></div><span class="peq">Ent. <b>${e ? esc(e.hora) : "—"}</b> · Vol. <b>${v ? esc(v.hora) : "—"}</b></span></div>`; }).join("") : "";
+    const revs = D.rev.map(x => `<div class="box"><b>${esc(x.userNome || "?")}</b> · ${esc(ptDiaCurto(x.data))}<br><span class="mut peq">Saída extraordinária às <b>${esc(x.hora)}</b>, depois do limite de ${minHm(x.limMin ?? jn.limiteMin)}. A saída das ${minHm(x.fimMin ?? jn.fimMin)} continua consolidada até a sua decisão.</span>
+      <div class="row"><button class="btn vd" data-rv="aceitar" data-id="${esc(x.id)}">Aceitar ${esc(x.hora)}</button><button class="btn" data-rv="manter" data-id="${esc(x.id)}">Manter ${minHm(x.fimMin ?? jn.fimMin)}</button><button class="btn" data-rv="abrir" data-id="${esc(x.id)}">Abrir dia</button></div></div>`).join("");
+    const hojeHtml = mes === hoje.slice(0, 7) ? '<h2>Hoje</h2>' + us.map(u => { const {P, J} = regs(u), c = ptDiaCalc(hoje, P, ctxDe(u), J), t = r => r ? `<b>${esc(r.hm)}</b>${r.o === "A" ? "ᴬ" : ""}` : "<b>—</b>";
+      return `<div class="pt-lin ${c.ent ? "ok" : ""}"><div><b>${esc(u.nome)}</b></div><span class="peq">Ent. ${t(c.ent)} · Alm. ${t(c.alm)} · Vol. ${t(c.vol)} · Saí. ${t(c.sai)}</span></div>`; }).join("") : "";
     const fers = (cfg.feriados || []).slice().sort().map(d => `<div class="pt-lin"><div>${esc(ptDiaCurto(d))}</div><button class="btn peqb" data-fx="${esc(d)}">Remover</button></div>`).join("");
+    const anos = []; for (let a = anoAtual + 1; a >= anoAtual - 3; a--) anos.push(a);
     tela(`<button class="btn" id="pt-voltar">‹ Funcionários</button><h2>Controle de ponto</h2>
       ${cfg.inicio ? "" : `<div class="aviso"><b>Defina quando o controle começa.</b> Dias antes dessa data não contam como falta.<label>Início do controle<input type="date" id="pt-ini" value="${hoje}"></label><button class="btn pri" id="pt-ini-ok">Definir início</button></div>`}
+      <button class="btn" id="pt-cfg">⚙️ Configuração da jornada (horários, almoço, raio da loja)</button>
       ${pend ? `<h2>Folgas pendentes (${D.pend.length})</h2>${pend}` : '<p class="mut peq">Nenhum pedido de folga pendente.</p>'}
+      ${revs ? `<h2>Saídas fora do prazo para revisar (${D.rev.length})</h2>${revs}` : '<p class="mut peq">Nenhuma saída extraordinária aguardando revisão.</p>'}
       ${hojeHtml}
-      <h2>Relatório do mês</h2><label>Mês<input type="month" id="pt-mes" value="${mes}"></label>
-      ${linhas.map(({u, r}) => `<div class="box"><b>${esc(u.nome)}</b><div style="margin:6px 0"><span class="chip vd">🟢 ${r.pv}</span> <span class="chip am">🟡 ${r.pa}</span> <span class="chip vm">🔴 ${r.pr}</span> <span class="chip">⏰ ${r.atrasos} atraso(s)</span></div><button class="btn pri" data-uc="${esc(u.uid)}">Ver calendário</button></div>`).join("") || '<p class="vazio">Nenhum funcionário.</p>'}
+      <h2>Relatório do mês</h2>
+      <div class="row"><label>Mês<select id="pt-m">${MESES.map((n, i) => `<option value="${i + 1}"${i + 1 === mesSel ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>Ano<select id="pt-a">${anos.map(a => `<option${a === anoSel ? " selected" : ""}>${a}</option>`).join("")}</select></label></div>
+      <div class="box"><b>📄 Relatório mensal em PDF (folha de ponto)</b><br><span class="mut peq">Um PDF individual do funcionário no mês selecionado. A localização GPS não aparece nele.</span>
+        <label>Funcionário<select id="pt-u">${us.map(u => `<option value="${esc(u.uid)}"${u.uid === uPdf ? " selected" : ""}>${esc(u.nome)}</option>`).join("")}</select></label>
+        <button class="btn pri" id="pt-pdf">📄 Gerar PDF de ${esc(MESES[mesSel - 1])}/${anoSel}</button><button class="btn" id="pt-aud">📍 Auditoria de localização (GPS)</button></div>
+      ${rels.map(({u, r, rel}) => { const T = rel.T; return `<div class="box"><b>${esc(u.nome)}</b><div style="margin:6px 0"><span class="chip vd">🟢 ${r.pv}</span> <span class="chip am">🟡 ${r.pa}</span> <span class="chip vm">🔴 ${r.pr}</span> <span class="chip">⏰ ${r.atrasos} atraso(s)</span></div>
+        <div class="peq mut" style="margin-bottom:8px">Horas: <b>${minHoras(T.minTrab)}</b> · Extras: <b>${minHoras(T.minExtra)}</b> · Faltas: <b${T.faltas ? ' style="color:#b91c1c"' : ""}>${T.faltas}</b> · Completas: <b>${T.completas}</b>${T.revisoes ? ` · <b style="color:#b45309">${T.revisoes} revisão(ões)</b>` : ""}</div>
+        <div class="row"><button class="btn pri" data-uc="${esc(u.uid)}">Calendário / correções</button><button class="btn" data-pdf="${esc(u.uid)}">📄 PDF</button><button class="btn" data-au="${esc(u.uid)}">📍 GPS</button></div></div>`; }).join("") || '<p class="vazio">Nenhum funcionário.</p>'}
       <button class="btn vd" id="pt-csv">⬇ Baixar relatório do mês (planilha CSV)</button>
       <div class="box"><b>Feriados e dias sem expediente</b><span class="mut peq"><br>Ficam em branco, sem cobrança de ponto.</span>${fers}<label>Adicionar dia<input type="date" id="pt-fer"></label><button class="btn" id="pt-fer-add">Adicionar</button>
       ${cfg.inicio ? `<p class="mut peq">Controle iniciado em ${esc(fmtData(cfg.inicio))}.</p>` : ""}</div>`);
-    root.querySelector("#pt-mes").onchange = e => { if (e.target.value) { mes = e.target.value; principal(); } };
+    const trocaMes = () => { mes = `${root.querySelector("#pt-a").value}-${p2(root.querySelector("#pt-m").value)}`; principal(); };
+    root.querySelector("#pt-m").onchange = trocaMes; root.querySelector("#pt-a").onchange = trocaMes;
+    root.querySelector("#pt-u").onchange = e => { uPdf = e.target.value; };
     root.onclick = async ev => {
       const t = ev.target.closest("button"); if (!t) return;
       try {
         if (t.id === "pt-voltar") return voltar();
+        if (t.id === "pt-cfg") return configuracao();
+        if (t.id === "pt-pdf") { const u = us.find(x => x.uid === uPdf); if (u) await gerarPdf(u); return; }
+        if (t.id === "pt-aud") { uSel = us.find(x => x.uid === uPdf); if (uSel) auditoria(); return; }
+        if (t.dataset.pdf) { await gerarPdf(us.find(x => x.uid === t.dataset.pdf)); return; }
+        if (t.dataset.au) { uSel = us.find(x => x.uid === t.dataset.au); return auditoria(); }
         if (t.dataset.ap || t.dataset.rc) { exigirAdmin(); await decidir(t.dataset.ap || t.dataset.rc, t.dataset.ap ? "aprovada" : "recusada"); toast(t.dataset.ap ? "Folga aprovada." : "Folga recusada."); return principal(); }
+        if (t.dataset.rv) { const x = D.rev.find(r => r.id === t.dataset.id); if (!x) return; return revisar(x, t.dataset.rv); }
         if (t.dataset.uc) { uSel = us.find(x => x.uid === t.dataset.uc); sel = mes === hoje.slice(0, 7) ? hoje : mes + "-01"; return calendario(); }
-        if (t.id === "pt-csv") return csv(linhas);
+        if (t.id === "pt-csv") return csv(rels);
         if (t.id === "pt-ini-ok") { const v = root.querySelector("#pt-ini").value; if (!v) return; exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {inicio: v}, {merge: true}); return principal(); }
         if (t.id === "pt-fer-add") { const v = root.querySelector("#pt-fer").value; if (!v) return; exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {feriados: [...new Set([...(cfg.feriados || []), v])].sort()}, {merge: true}); return principal(); }
         if (t.dataset.fx) { exigirAdmin(); await F.setDoc(F.doc(db, "ponto_config", "geral"), {feriados: (cfg.feriados || []).filter(x => x !== t.dataset.fx)}, {merge: true}); return principal(); }
       } catch (e) { toast(msgErro(e), "err"); }
     };
   };
-  const calendario = () => {
+
+  // ============ REVISÃO DE SAÍDA FORA DO PRAZO ============
+  const revisar = async (x, decisao) => {
+    if (decisao === "abrir") { uSel = us.find(u => u.uid === x.userId); if (!uSel) return; mes = x.data.slice(0, 7); sel = x.data; tela('<p class="vazio">Carregando…</p>'); try { if (await carregar()) { uSel = us.find(u => u.uid === x.userId) || uSel; calendario(); } } catch (e) { falha(e, principal); } return; }
+    const u = us.find(z => z.uid === x.userId) || {uid: x.userId, nome: x.userNome};
+    const aceitar = decisao === "aceitar";
+    const r = await pedir({titulo: aceitar ? `Aceitar saída às ${x.hora}?` : `Manter a saída das ${minHm(x.fimMin ?? 1080)}?`, ok: aceitar ? "Aceitar saída" : "Manter saída", aviso: aceitar ? `A saída do expediente passa a ser ${x.hora} (registro administrativo, com a marcação original preservada).` : "A marcação do funcionário continua guardada, mas a saída consolidada permanece como está."});
+    if (!r) return;
+    try {
+      await gravar(b => {
+        const {uid, nome} = adm();
+        if (aceitar) {
+          montar(b, u, x.data, "saida", "lancar", {hora: x.hora, just: r.just});
+        }
+        b.update(F.doc(db, "pontos", x.id), {revisao: aceitar ? "aceito" : "mantido", revisadoEm: F.serverTimestamp(), revisadoPor: uid, revisaoJust: r.just});
+        logar(b, {userId: x.userId, userNome: x.userNome || u.nome, data: x.data, tipo: "saida_extra", acao: aceitar ? "revisao_aceita" : "revisao_mantida", antes: {hora: x.hora}, depois: {decisao: aceitar ? "aceito" : "mantido"}, just: r.just});
+      }, aceitar ? "Saída aceita." : "Saída das 18:00 mantida.");
+      principal();
+    } catch (e) { toast(msgErro(e), "err"); }
+  };
+
+  // ============ CONFIGURAÇÃO DA JORNADA ============
+  const configuracao = () => {
+    const j = ptJornada(cfg), hm = m => minHm(m);
+    tela(`<button class="btn" id="cf-voltar">‹ Ponto</button><h2>Configuração da jornada</h2>
+      <p class="aviso az">Mudanças valem para as <b>jornadas futuras</b>: dias já iniciados e registros consolidados mantêm os parâmetros com que foram registrados.</p>
+      <div class="box"><b>Horários</b>
+        <label>Horário padrão de encerramento<input type="time" id="cf-fim" value="${hm(j.fimMin)}"></label>
+        <label>Liberação para saída normal (aviso ao funcionário)<input type="time" id="cf-lib" value="${hm(j.liberaMin)}"></label>
+        <label>Limite para registrar saída extraordinária<input type="time" id="cf-lim" value="${hm(j.limiteMin)}"></label>
+        <label>Duração padrão do almoço (minutos) — 75 = 1h15<input type="number" id="cf-alm" min="15" max="240" step="1" value="${j.almocoMin}" inputmode="numeric"></label>
+        <label>Entrada sem atraso até<input type="time" id="cf-verde" value="${hm(j.verdeAteMin)}"></label></div>
+      <div class="box"><b>Loja</b>
+        <label>Nome da loja / empresa (sai no PDF)<input id="cf-loja" maxlength="80" value="${esc(j.loja)}" placeholder="Ex.: Equipeças Autopeças"></label>
+        <label>Endereço da loja<input id="cf-end" maxlength="200" value="${esc(j.endereco)}" placeholder="Rua, número, cidade"></label>
+        <div class="row"><label>Latitude<input id="cf-lat" inputmode="decimal" value="${j.lat}"></label><label>Longitude<input id="cf-lng" inputmode="decimal" value="${j.lng}"></label></div>
+        <button class="btn" id="cf-gps">📍 Usar minha localização atual (estando na loja)</button>
+        <label>Raio permitido para a ENTRADA (metros, 30 a 800)<input type="number" id="cf-raio" min="30" max="800" step="10" value="${j.raioM}" inputmode="numeric"></label>
+        <p class="mut peq">Só a entrada exige estar na loja. Volta do almoço e saída extraordinária podem ser feitas de qualquer lugar (a localização fica gravada).</p></div>
+      <p class="err" id="cf-e"></p><button class="btn pri" id="cf-salvar">Salvar configuração</button>`);
+    const e = root.querySelector("#cf-e"), v = id => root.querySelector(id).value.trim();
+    root.onclick = async ev => {
+      const t = ev.target.closest("button"); if (!t) return;
+      try {
+        if (t.id === "cf-voltar") return principal();
+        if (t.id === "cf-gps") { t.disabled = true; t.textContent = "Lendo GPS…"; try { const l = await ptGps(); root.querySelector("#cf-lat").value = l.lat.toFixed(6); root.querySelector("#cf-lng").value = l.lng.toFixed(6); toast(`Localização lida (±${l.acc} m). Confira e salve.`); } catch (x) { toast(x.message, "warn"); } t.disabled = false; t.textContent = "📍 Usar minha localização atual (estando na loja)"; return; }
+        if (t.id === "cf-salvar") {
+          const n = {fimMin: hmMin(v("#cf-fim") || "00:00"), liberaMin: hmMin(v("#cf-lib") || "00:00"), limiteMin: hmMin(v("#cf-lim") || "00:00"), almocoMin: Math.round(+v("#cf-alm")), verdeAteMin: hmMin(v("#cf-verde") || "00:00"),
+            raioM: Math.round(+v("#cf-raio")), lat: +v("#cf-lat").replace(",", "."), lng: +v("#cf-lng").replace(",", "."), loja: v("#cf-loja"), endereco: v("#cf-end")};
+          const erro = n.fimMin < 900 || n.fimMin > 1320 ? "O horário de encerramento deve ficar entre 15:00 e 22:00." : n.liberaMin > n.fimMin ? "A liberação para saída não pode ser depois do encerramento." : n.limiteMin < n.fimMin || n.limiteMin > 1380 ? "O limite da saída extraordinária deve ser igual ou depois do encerramento (e até 23:00)."
+            : !(n.almocoMin >= 15 && n.almocoMin <= 240) ? "A duração do almoço deve ficar entre 15 e 240 minutos." : !(n.raioM >= 30 && n.raioM <= 800) ? "O raio deve ficar entre 30 e 800 metros."
+            : !(n.lat >= -90 && n.lat <= 90 && n.lng >= -180 && n.lng <= 180) || (!n.lat && !n.lng) ? "Informe latitude e longitude válidas da loja." : n.verdeAteMin < 360 || n.verdeAteMin > 900 ? "Horário de entrada sem atraso inválido." : "";
+          if (erro) { e.textContent = erro; return; } e.textContent = "";
+          const r = await pedir({titulo: "Salvar configuração?", ok: "Salvar", aviso: "Registra no histórico quem alterou e por quê. Vale para as jornadas futuras."}); if (!r) return;
+          await gravar(b => { const {nome} = adm(); b.set(F.doc(db, "ponto_config", "geral"), {jornada: n, jornadaEm: F.serverTimestamp(), jornadaPor: nome}, {merge: true});
+            logar(b, {acao: "config", antes: cfg.jornada || {}, depois: n, just: r.just}); }, "Configuração salva. Vale para as próximas jornadas.");
+          return principal();
+        }
+      } catch (x) { toast(msgErro(x), "err"); }
+    };
+  };
+
+  // ============ AUDITORIA DE LOCALIZAÇÃO (separada do relatório convencional) ============
+  const auditoria = () => {
+    const u = uSel, {P, J: JS} = regs(u), ctx = ctxDe(u), jn = ptJornada(cfg), [y, m] = mes.split("-").map(Number); const itens = [];
+    const dias = [...new Set(P.map(p => p.data))].sort();
+    for (const iso of dias) {
+      const calc = ptDiaCalc(iso, P, ctx, JS);
+      for (const p of P.filter(x => x.data === iso && ["entrada", "volta", "saida_extra", "saida", "almoco"].includes(x.tipo)).sort((a, b) => a.hora.localeCompare(b.hora))) itens.push({iso, p, auto: false});
+      if (calc.alm?.o === "A") itens.push({iso, auto: true, tipo: "almoco", hm: calc.alm.hm, nota: `calculado: volta ${calc.vol.hm} − ${Math.floor(calc.alm.dur / 60)}h${p2(calc.alm.dur % 60)} (não é uma batida)`});
+      if (calc.sai?.o === "A") itens.push({iso, auto: true, tipo: "saida", hm: calc.sai.hm, nota: "consolidada automaticamente (não houve saída extraordinária válida)"});
+    }
+    itens.sort((a, b) => a.iso.localeCompare(b.iso) || (a.p ? a.p.hora : a.hm).localeCompare(b.p ? b.p.hora : b.hm));
+    const srv = p => { const c = msDe(p.criadoEm); return c ? new Date(c).toLocaleString("pt-BR") : "—"; };
+    const card = (it, i) => {
+      if (it.auto) return `<div class="box"><b>${esc(fmtData(it.iso).slice(0, 5))} ${PT_DIAS[dowIso(it.iso)]} · ${esc(it.hm)} — ${PT_NOME[it.tipo]}</b> ${ptTagHtml("A")}<br><span class="mut peq">Registro automático: ${esc(it.nota)}. Sem coordenadas (nenhuma localização é inventada para horários calculados).</span></div>`;
+      const p = it.p, org = (p.origem === "admin" || p.corrigido) ? "C" : "M", temGps = p.lat != null && p.lng != null, dist = p.distM != null ? p.distM : temGps ? Math.round(ofDist(p.lat, p.lng, jn.lat, jn.lng)) : null;
+      const ms = msDe(p.criadoEm), mb = msDe(p.batidoEm), dif = ms != null && mb != null && p.origem === "online" ? Math.round((ms - mb) / 60000) : null;
+      return `<div class="box"${p.anulado ? ' style="opacity:.6"' : ""}><b>${esc(fmtData(it.iso).slice(0, 5))} ${PT_DIAS[dowIso(it.iso)]} · ${esc(p.hora)} — ${PT_NOME[p.tipo] || esc(p.tipo)}</b> ${ptTagHtml(org)}${p.anulado ? ' <span class="chip vm">anulado</span>' : ""}${p.origem === "offline" ? ' <span class="chip">sem internet</span>' : ""}${p.semLocal ? ' <span class="chip am">sem localização</span>' : ""}
+        <br><span class="mut peq">${p.origem === "admin" ? "Lançado pelo administrador" : p.corrigido ? "Corrigido pelo administrador (original " + esc(p.horaOriginal || "?") + ")" : "Marcação manual do funcionário"} · gravado no servidor em ${esc(srv(p))}${dif != null && Math.abs(dif) > 10 ? ` · <b style="color:#b45309">⚠ relógio do aparelho diverge ${Math.abs(dif)} min</b>` : ""}</span>
+        ${temGps ? `<br><span class="peq">📍 ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · precisão ±${p.acc ?? "?"} m · ${dist != null ? `a <b>${esc(ptDist(dist))}</b> da loja` : ""}</span>
+          <div class="row" style="margin-top:6px"><a class="btn peqb" href="${ptMapaUrl(p.lat, p.lng)}" target="_blank" rel="noopener">🗺 Google Maps</a><button class="btn peqb" data-geo="${i}">Endereço aproximado</button></div><span class="peq mut" id="ge-${i}"></span>`
+        : `<br><span class="peq mut">${p.origem === "admin" ? "Registro administrativo: sem coordenadas." : p.semLocal ? "Marcado sem localização (justificado)." : "Registro antigo, sem localização."}</span>`}
+        ${p.disp ? `<br><span class="peq mut">Dispositivo: ${esc(p.disp)}</span>` : ""}</div>`;
+    };
+    tela(`<button class="btn" id="au-voltar">‹ Ponto</button><h2>Auditoria de localização</h2><p><b>${esc(u.nome)}</b></p>
+      <div class="cal"><div class="calh"><button data-m="-1" aria-label="Mês anterior">‹</button><span class="calt"><b>${MESES[m - 1]} ${y}</b></span><button data-m="1" aria-label="Próximo mês">›</button></div></div>
+      <p class="aviso az">A localização é gravada <b>apenas no momento de cada marcação</b> (sem rastreamento contínuo) e fica restrita ao administrador. Não aparece no PDF da folha de ponto. Horários automáticos não têm coordenadas.</p>
+      ${itens.length ? '<button class="btn vd" id="au-csv">⬇ Baixar auditoria do mês (CSV)</button>' : ""}${itens.map(card).join("") || '<p class="vazio">Sem marcações neste mês.</p>'}`, principal);
+    root.onclick = async ev => {
+      const t = ev.target.closest("button"); if (!t) return;
+      try {
+        if (t.id === "au-voltar") return principal();
+        if (t.dataset.m) { const d = new Date(y, m - 1 + +t.dataset.m, 1); mes = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; tela('<p class="vazio">Carregando…</p>'); if (await carregar()) { uSel = us.find(x => x.uid === u.uid) || u; auditoria(); } return; }
+        if (t.dataset.geo) {
+          const it = itens[+t.dataset.geo], el = root.querySelector("#ge-" + t.dataset.geo); t.disabled = true; el.textContent = "Buscando endereço…";
+          try { el.textContent = "Endereço aproximado: " + await ptGeocodificar(it.p.lat, it.p.lng); } catch { el.textContent = "Não foi possível obter o endereço agora. Use o botão do mapa."; } t.disabled = false; return;
+        }
+        if (t.id === "au-csv") {
+          const rows = [["Funcionário", "Data", "Hora", "Tipo", "Origem", "Latitude", "Longitude", "Precisão (m)", "Distância da loja (m)", "Registrado no servidor", "Dispositivo", "Mapa"]];
+          for (const it of itens) {
+            if (it.auto) { rows.push([u.nome, fmtData(it.iso), it.hm, PT_NOME[it.tipo], "A (automático)", "", "", "", "", "", "", ""]); continue; }
+            const p = it.p; rows.push([u.nome, fmtData(it.iso), p.hora, PT_NOME[p.tipo] || p.tipo, (p.origem === "admin" || p.corrigido) ? "C (administrativo)" : "M (manual)" + (p.anulado ? " ANULADO" : ""), p.lat ?? "", p.lng ?? "", p.acc ?? "", p.distM ?? "", srv(p), p.disp || "", p.lat != null ? ptMapaUrl(p.lat, p.lng) : ""]);
+          }
+          ptBaixar(`auditoria-gps_${ptSlug(u.nome)}_${mes}.csv`, ptCsvTxt(rows), "text/csv;charset=utf-8");
+        }
+      } catch (x) { toast(msgErro(x), "err"); }
+    };
+  };
+
+  // ============ CALENDÁRIO E CORREÇÕES DE UM FUNCIONÁRIO ============
+  const calendario = async () => {
     const u = uSel, ctx = ctxDe(u), {P, J} = regs(u), [y, m] = mes.split("-").map(Number), corDe = iso => ptStatusDia(iso, P, J, ctx).cor;
+    let hist = [];
+    try { const s = await F.getDocs(F.query(F.collection(db, "ponto_log"), F.where("userId", "==", u.uid), F.where("data", "==", sel))); hist = mapear(s).sort((a, b) => (msDe(a.em) || 0) - (msDe(b.em) || 0)); } catch {}
     const dia = () => {
-      const st = ptStatusDia(sel, P, J, ctx), dow = dowIso(sel);
+      const st = ptStatusDia(sel, P, J, ctx), calc = ptDiaCalc(sel, P, ctx, J), dow = dowIso(sel), ativo = t => P.find(x => x.data === sel && x.tipo === t && !x.anulado), anul = t => P.find(x => x.data === sel && x.tipo === t && x.anulado);
       let h = `<p class="resdia"><b>${esc(ptDiaLongo(sel))}</b>${st.rot ? `<span class="chip ${PT_CHIP[st.cor]}">${esc(st.rot)}</span>` : ""}</p>`;
-      for (const a of ["entrada", "volta"].filter(x => x === "entrada" || dow !== 6)) {
-        const p = P.find(x => x.data === sel && x.tipo === a), j = J.find(x => x.data === sel && x.alvo === a), det = ptDetalheReg(p, j) + (p?.anteriorHora ? ` · antes: ${p.anteriorHora}` : "");
-        h += `<div class="box"><b>${PT_NOME[a]}</b>${det ? `<br><span class="mut peq">${esc(det)}</span>` : ""}<label>Horário<input type="time" id="ah-${a}" value="${p ? esc(p.hora) : ""}"></label>
-          <div class="row"><button class="btn vd" data-ad="set" data-a="${a}">${p ? "Salvar horário" : "Lançar ponto"}</button>${p ? `<button class="btn red" data-ad="delp" data-a="${a}">Remover</button>` : ""}</div>
-          <div class="row">${(!j && (!p || p.atrasado || p.semLocal)) ? `<button class="btn" data-ad="abo" data-a="${a}">Abonar (justificar)</button>` : ""}${j ? `<button class="btn" data-ad="delj" data-a="${a}">Desfazer justificativa</button>` : ""}</div></div>`;
+      const btn = (acao, tipo, rot, cls = "") => `<button class="btn ${cls}" data-ad="${acao}" data-a="${tipo}">${rot}</button>`;
+      const linha = (tipo, nome, reg, detalhe, acoes) => `<div class="box"><b>${nome}</b> ${reg ? ptTagHtml(reg.o) : ""} <span class="pt-h" style="float:right">${reg ? esc(reg.hm) : "—"}</span>${detalhe ? `<br><span class="mut peq">${esc(detalhe)}</span>` : ""}<div class="row" style="margin-top:8px">${acoes}</div></div>`;
+      const jE = J.find(x => x.data === sel && x.alvo === "entrada"), jV = J.find(x => x.data === sel && x.alvo === "volta");
+      // Entrada e Volta (batidas do funcionário; o administrador corrige com justificativa)
+      for (const [tipo, jj] of [["entrada", jE], ["volta", jV]].filter(([t]) => t === "entrada" || dow !== 6)) {
+        const p = ativo(tipo), reg = calc[tipo === "entrada" ? "ent" : "vol"], a = [];
+        if (p) a.push(btn("corrigir", tipo, "Corrigir horário", "vd"), btn("anular", tipo, "Anular", "red")); else a.push(btn("lancar", tipo, anul(tipo) ? "Lançar novo horário" : "Lançar ponto", "vd"));
+        if (!jj && (!p || p.atrasado || p.semLocal)) a.push(btn("abo", tipo, "Abonar (justificar)")); if (jj) a.push(btn("delj", tipo, "Desfazer justificativa"));
+        h += linha(tipo, PT_NOME[tipo], reg, (ptDetalheReg(p, jj) + (p?.corrigido ? ` · original ${p.horaOriginal}` : "") + (anul(tipo) && !p ? "registro anulado (histórico preservado)" : "")), a.join(""));
+      }
+      if (dow !== 6) {
+        // Saída para almoço: automática (volta − duração) ou substituída pelo administrador
+        const al = ativo("almoco"), a = [al ? btn("corrigir", "almoco", "Corrigir horário", "vd") + btn("anular", "almoco", "Voltar ao cálculo automático", "red") : btn("lancar", "almoco", calc.alm ? "Substituir por horário manual" : "Lançar saída para almoço")];
+        h += linha("almoco", PT_NOME.almoco, calc.alm, calc.alm?.o === "A" ? `Automático: volta ${calc.vol.hm} − ${Math.floor(calc.alm.dur / 60)}h${p2(calc.alm.dur % 60)}` : al ? "Definido pelo administrador" : calc.vol ? "" : "Sem volta do almoço registrada: não há como calcular", a.join(""));
+        // Saída extraordinária do funcionário (se existir)
+        const ex = ativo("saida_extra") || anul("saida_extra");
+        if (ex) h += linha("saida_extra", PT_NOME.saida_extra, ex.anulado ? null : {hm: ex.hora, o: ex.origem === "admin" || ex.corrigido ? "C" : "M"}, ptDetalheReg(ex, J.find(x => x.data === sel && x.alvo === "saida_extra")) + (ex.revisao ? ` · revisão: ${ex.revisao === "aceito" ? "aceita" : "mantida 18:00"}` : "") + (ex.anulado ? "anulada (histórico preservado)" : ""),
+          ex.anulado ? "" : (calc.revisao ? btn("rev-aceitar", "saida_extra", "Aceitar " + ex.hora, "vd") + btn("rev-manter", "saida_extra", "Manter " + minHm(calc.snap.fim)) : "") + btn("corrigir", "saida_extra", "Corrigir horário") + btn("anular", "saida_extra", "Anular", "red"));
+        // Saída do expediente: automática (18:00), extraordinária ou definida pelo administrador
+        const sd = ativo("saida");
+        h += linha("saida", PT_NOME.saida, calc.sai, calc.sai?.tipo === "auto" ? `Automática: consolidada às ${calc.sai.hm} (sem saída extraordinária)` : calc.sai?.tipo === "extra" ? "Saída extraordinária registrada pelo funcionário" : sd ? "Definida pelo administrador" : (calc.snap && calc.ent ? "Ainda dentro da janela (será consolidada às " + minHm(calc.snap.fim) + ")" : "Sem dados automáticos neste dia"),
+          sd ? btn("corrigir", "saida", "Corrigir horário", "vd") + btn("anular", "saida", "Voltar ao automático", "red") : btn("lancar", "saida", calc.sai ? "Corrigir saída do expediente" : "Lançar saída", "vd"));
       }
       const f = J.find(x => x.data === sel && x.alvo === "folga");
       h += `<div class="box"><b>Folga</b>${f ? `<br><span class="mut peq">${f.status === "pendente" ? "Pedida, aguardando aprovação" : f.status === "aprovada" ? "Aprovada" : "Recusada"} · ${esc(f.motivo)}${f.texto ? " — " + esc(f.texto) : ""}</span>` : ""}<div class="row">
         ${f && f.status !== "aprovada" ? '<button class="btn vd" data-ad="fap">Aprovar</button>' : ""}${f && f.status === "pendente" ? '<button class="btn red" data-ad="frc">Recusar</button>' : ""}${f ? '<button class="btn" data-ad="fdel">Remover</button>' : '<button class="btn vd" data-ad="fnova">Marcar folga aprovada</button>'}</div></div>`;
+      const oc = calc.ocorr.filter(o => o.nivel === "alerta");
+      if (oc.length) h += `<div class="aviso"><b>Ocorrências do dia</b>${oc.map(o => `<br>• ${esc(o.txt)}`).join("")}</div>`;
+      if (hist.length) h += `<div class="box"><b>Histórico de alterações deste dia</b>${hist.map(l => `<div class="peq" style="margin-top:6px;border-left:3px solid #cbd5e1;padding-left:8px"><b>${esc(l.acao)}</b> ${esc(PT_NOME[l.tipo] || l.tipo || "")}: ${l.antes ? esc(l.antes.hora || "") : "—"} → ${l.depois ? esc(l.depois.hora || l.depois.decisao || "") + (l.depois.anulado ? " (anulado)" : "") : ""}<br><span class="mut">${esc(l.just || "")} · ${esc(l.adminNome || "")} · ${msDe(l.em) ? new Date(msDe(l.em)).toLocaleString("pt-BR") : ""}</span></div>`).join("")}</div>`;
       return h;
     };
     tela(`<button class="btn" id="pc-voltar">‹ Ponto</button><h2>${esc(u.nome)}</h2>
-      <div class="cal"><div class="calh"><button data-m="-1" aria-label="Mês anterior">‹</button><span class="calt"><b>${MESES[m - 1]} ${y}</b></span><button data-m="1" aria-label="Próximo mês">›</button></div>${ptGrade(y, m - 1, sel, corDe, hoje)}</div>${PT_LEGENDA}<div id="pc-dia">${dia()}</div>`, principal);
+      <div class="cal"><div class="calh"><button data-m="-1" aria-label="Mês anterior">‹</button><span class="calt"><b>${MESES[m - 1]} ${y}</b></span><button data-m="1" aria-label="Próximo mês">›</button></div>${ptGrade(y, m - 1, sel, corDe, hoje)}</div>${PT_LEGENDA}
+      <p class="mut peq">M manual · A automático · C corrigido. Toda alteração pede justificativa e guarda o horário original e quem alterou; nada é apagado.</p><div id="pc-dia">${dia()}</div>`, principal);
+    const recarregar = async () => { toast("Salvo."); tela('<p class="vazio">Atualizando…</p>'); if (await carregar()) { uSel = us.find(x => x.uid === u.uid) || u; calendario(); } };
     root.onclick = async ev => {
       const t = ev.target.closest("button"); if (!t) return;
       try {
         if (t.id === "pc-voltar") return principal();
         if (t.dataset.dia) { sel = t.dataset.dia; return calendario(); }
-        if (t.dataset.m) { const d = new Date(y, m - 1 + +t.dataset.m, 1); mes = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; sel = mes === hoje.slice(0, 7) ? hoje : mes + "-01"; tela('<p class="vazio">Carregando…</p>'); if (await carregar()) calendario(); return; }
+        if (t.dataset.m) { const d = new Date(y, m - 1 + +t.dataset.m, 1); mes = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; sel = mes === hoje.slice(0, 7) ? hoje : mes + "-01"; tela('<p class="vazio">Carregando…</p>'); if (await carregar()) { uSel = us.find(x => x.uid === u.uid) || u; calendario(); } return; }
         if (!t.dataset.ad) return;
-        exigirAdmin(); const a = t.dataset.a, base0 = {userId: u.uid, userNome: u.nome, data: sel}, jid = al => F.doc(db, "ponto_just", `${u.uid}_${sel}_${al}`);
-        switch (t.dataset.ad) {
-          case "set": {
-            const hm = root.querySelector("#ah-" + a).value; if (!/^\d\d:\d\d$/.test(hm)) { toast("Informe o horário.", "warn"); return; }
-            const ant = P.find(x => x.data === sel && x.tipo === a);
-            await F.setDoc(F.doc(db, "pontos", `${u.uid}_${sel}_${a}`), {...base0, tipo: a, hora: hm, batidoEm: ptEmDate(sel, hm), criadoEm: F.serverTimestamp(), origem: "admin", atrasado: false, semLocal: false, exigeJust: false, editadoEm: F.serverTimestamp(), ...(ant ? {anteriorHora: ant.hora, anteriorOrigem: ant.origem} : {})}); break; }
-          case "delp": if (!await confirmar("Remover este ponto?", "Remover")) return; await F.deleteDoc(F.doc(db, "pontos", `${u.uid}_${sel}_${a}`)); break;
-          case "abo": await F.setDoc(jid(a), {...base0, alvo: a, motivo: "Abonado pelo administrador", texto: "", status: "justificado", criadoEm: F.serverTimestamp(), origem: "admin"}); break;
-          case "delj": await F.deleteDoc(jid(a)); break;
-          case "fap": await decidir(`${u.uid}_${sel}_folga`, "aprovada"); break;
-          case "frc": await decidir(`${u.uid}_${sel}_folga`, "recusada"); break;
-          case "fdel": await F.deleteDoc(jid("folga")); break;
-          case "fnova": await F.setDoc(jid("folga"), {...base0, alvo: "folga", motivo: "Folga concedida pelo administrador", texto: "", status: "aprovada", criadoEm: F.serverTimestamp(), origem: "admin"}); break;
+        exigirAdmin(); const a = t.dataset.a, ad = t.dataset.ad, base0 = {userId: u.uid, userNome: u.nome, data: sel}, jid = al => F.doc(db, "ponto_just", `${u.uid}_${sel}_${al}`), atual = D.pontos.find(x => x.id === `${u.uid}_${sel}_${a}`);
+        if (["lancar", "corrigir"].includes(ad)) {
+          const r = await pedir({titulo: `${ad === "lancar" ? "Lançar" : "Corrigir"} · ${PT_NOME[a]} · ${ptDiaCurto(sel)}`, comHora: true, hora: atual && !atual.anulado ? atual.hora : (a === "saida" ? minHm(ptJornada(cfg).fimMin) : ""), ok: "Salvar",
+            aviso: atual && !atual.anulado ? `Horário atual: ${atual.hora}. O original fica guardado e a alteração é registrada no histórico.` : "O registro será identificado como administrativo (C)."});
+          if (!r) return; await gravar(b => montar(b, u, sel, a, ad, r)); return recarregar();
         }
-        toast("Salvo."); tela('<p class="vazio">Atualizando…</p>'); if (await carregar()) { uSel = us.find(x => x.uid === u.uid) || u; calendario(); }
+        if (ad === "anular") {
+          const r = await pedir({titulo: `Anular · ${PT_NOME[a]} · ${ptDiaCurto(sel)}`, ok: "Anular registro", perigo: true, aviso: "O registro não é apagado: fica no histórico como anulado e deixa de valer nos relatórios."}); if (!r) return;
+          await gravar(b => montar(b, u, sel, a, "anular", r)); return recarregar();
+        }
+        if (ad === "rev-aceitar" || ad === "rev-manter") { const x = D.rev.find(z => z.id === `${u.uid}_${sel}_saida_extra`) || atual; if (x) { await revisar(x, ad === "rev-aceitar" ? "aceitar" : "manter"); } return; }
+        if (ad === "abo") { const r = await pedir({titulo: `Abonar · ${PT_NOME[a]} · ${ptDiaCurto(sel)}`, ok: "Abonar"}); if (!r) return;
+          await gravar(b => { b.set(jid(a), {...base0, alvo: a, motivo: "Abonado pelo administrador", texto: r.just, status: "justificado", criadoEm: F.serverTimestamp(), origem: "admin"}); logar(b, {...base0, tipo: a, acao: "abonar", antes: null, depois: {abonado: true}, just: r.just}); }); return recarregar(); }
+        if (ad === "delj") { const r = await pedir({titulo: `Desfazer justificativa · ${PT_NOME[a]}`, ok: "Desfazer", perigo: true}); if (!r) return;
+          await gravar(b => { b.delete(jid(a)); logar(b, {...base0, tipo: a, acao: "desfazer_justificativa", antes: {justificado: true}, depois: {justificado: false}, just: r.just}); }); return recarregar(); }
+        if (ad === "fap") { await decidir(`${u.uid}_${sel}_folga`, "aprovada"); return recarregar(); }
+        if (ad === "frc") { await decidir(`${u.uid}_${sel}_folga`, "recusada"); return recarregar(); }
+        if (ad === "fdel") { const r = await pedir({titulo: "Remover folga", ok: "Remover", perigo: true}); if (!r) return;
+          await gravar(b => { b.delete(jid("folga")); logar(b, {...base0, tipo: "folga", acao: "folga_removida", antes: {status: "?"}, depois: null, just: r.just}); }); return recarregar(); }
+        if (ad === "fnova") { const r = await pedir({titulo: "Marcar folga aprovada", ok: "Marcar"}); if (!r) return;
+          await gravar(b => { b.set(jid("folga"), {...base0, alvo: "folga", motivo: "Folga concedida pelo administrador", texto: r.just, status: "aprovada", criadoEm: F.serverTimestamp(), origem: "admin"}); logar(b, {...base0, tipo: "folga", acao: "folga_concedida", antes: null, depois: {status: "aprovada"}, just: r.just}); }); return recarregar(); }
       } catch (e) { toast(msgErro(e), "err"); }
     };
   };

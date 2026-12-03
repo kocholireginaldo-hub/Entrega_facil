@@ -33,6 +33,18 @@ Para a base reconhecer o estabelecimento, o funcionário precisa digitar o NOME 
 - Extras: botão "Hoje" no calendário, resumo do dia por tipo, perfil com inicial em Ajustes, botão "Instalar aplicativo" (quando o navegador permite) e vibração curta ao salvar.
 
 
+## Ponto inteligente (versão 10) — LEIA ANTES DE ATUALIZAR
+**Ordem obrigatória:** 1) Firebase > Firestore > Regras: cole o `firestore.rules` **inteiro** e clique em **Publicar** (as regras do ponto mudaram; sem isso o ponto novo é recusado). 2) Envie `index.html` e `service-worker.js` ao GitHub. 3) Abra o app com internet e feche/abra de novo.
+Nenhuma coleção foi apagada ou recriada, nenhum dado antigo foi alterado. Só há UMA coleção nova: `ponto_log` (auditoria do administrador), criada sozinha no primeiro uso.
+
+**Funcionário (3 botões):** Registrar entrada (exige GPS dentro do raio da loja) · Registrar volta do almoço (GPS gravado, de qualquer lugar; a saída para almoço é CALCULADA = volta − 1h15) · Registrar saída extraordinária (a partir das 18:00, GPS gravado, horário real). A saída normal das 18:00 é consolidada automaticamente, sem botão.
+**Marcas:** M = manual · A = automático (calculado) · C = corrigido/lançado pelo administrador.
+**Consolidação das 18:00:** é calculada a partir dos registros (nunca depende do celular aberto nem de agendador): dia encerrado e sem saída extraordinária válida até 19:30 = saída 18:00 (A). Calcular várias vezes dá sempre o mesmo resultado, não cria documentos e não duplica. Saída extraordinária depois de 19:30 NÃO substitui as 18:00: vai para a fila "Saídas fora do prazo para revisar" do administrador (Aceitar / Manter).
+**Administrador > Controle de ponto:** Configuração da jornada (18:00, 17:30, 19:30, almoço 75 min, raio, coordenadas/endereço/nome da loja) · Relatório mensal em PDF (funcionário + mês + ano) · Auditoria de localização (GPS, precisão, distância, endereço aproximado, Google Maps, CSV) · Calendário/correções (toda alteração exige justificativa e guarda original, responsável e data; nada é apagado: "anular" mantém o registro no histórico) · Revisões · Resumo com horas, extras e faltas por funcionário · CSV com os novos campos.
+**Mudar a configuração** só vale para as jornadas futuras: cada dia guarda os parâmetros com que foi iniciado.
+**Dias antigos** (anteriores a esta versão) continuam como estavam: não recebem horários automáticos inventados.
+**Sábado:** continua só com a entrada (sem saída automática, pois não há horário definido).
+
 ## Ponto eletrônico (NOVO)
 **Ordem para atualizar:** 1) Firebase > Firestore > Regras: cole o `firestore.rules` e **Publique**. 2) Envie `index.html` e `service-worker.js` ao GitHub. 3) Abra o app com internet e feche/abra de novo.
 (O ponto usa coleções novas: `pontos`, `ponto_just` e `ponto_config`. As regras antigas não mudaram.)

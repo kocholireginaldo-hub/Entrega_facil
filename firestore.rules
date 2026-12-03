@@ -92,16 +92,17 @@ service cloud.firestore {
       allow delete: if admin();
     }
     // ===== NOVO: Ponto eletrônico. As regras acima NÃO foram alteradas. =====
-    // pontos: um documento por pessoa/dia/tipo, com id fixo "uid_AAAA-MM-DD_tipo" (só cria; um ponto de cada tipo por dia). Só o admin edita/apaga.
-    // A hora do servidor (criadoEm) é gravada pelo servidor. Registro online precisa ter hora do aparelho perto da do servidor (5 min);
-    // registro feito sem internet (origem 'offline') guarda a hora do aparelho e pode subir até 10 dias depois.
+    // pontos: um documento por pessoa/dia/tipo, com id fixo "uid_AAAA-MM-DD_tipo" (só cria; um ponto de cada tipo por dia).
+    // Funcionário cria só entrada, volta e saida_extra (batidas manuais). Saída para almoço e saída das 18h são CALCULADAS e não viram documento.
+    // Só o admin altera, e apenas horário/anulação/revisão: userId, data, tipo e a LOCALIZAÇÃO nunca mudam. NINGUÉM apaga (anulação fica no histórico).
     match /pontos/{id} {
       allow read: if logado() && (resource.data.userId == request.auth.uid || admin());
       allow create: if (logado()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['userId', 'userNome', 'data', 'tipo', 'hora', 'batidoEm', 'criadoEm', 'origem', 'lat', 'lng', 'acc', 'distM', 'semLocal', 'atrasado', 'exigeJust'])
+        && request.resource.data.keys().hasOnly(['userId', 'userNome', 'data', 'tipo', 'hora', 'batidoEm', 'criadoEm', 'origem', 'lat', 'lng', 'acc', 'distM', 'semLocal', 'atrasado', 'exigeJust',
+                                                  'regime', 'fimMin', 'limMin', 'almMin', 'almocoHm', 'disp'])
         && request.resource.data.keys().hasAll(['userId', 'data', 'tipo', 'hora', 'batidoEm', 'criadoEm', 'origem', 'semLocal', 'atrasado'])
-        && request.resource.data.tipo in ['entrada', 'volta']
+        && request.resource.data.tipo in ['entrada', 'volta', 'saida_extra']
         && request.resource.data.data is string && request.resource.data.data.size() == 10
         && request.resource.data.hora is string && request.resource.data.hora.size() == 5
         && id == request.auth.uid + '_' + request.resource.data.data + '_' + request.resource.data.tipo
@@ -111,21 +112,42 @@ service cloud.firestore {
         && request.resource.data.batidoEm <= request.time + duration.value(5, 'm')
         && request.resource.data.batidoEm >= request.time - duration.value(10, 'd')
         && (request.resource.data.origem == 'offline' || request.resource.data.batidoEm >= request.time - duration.value(5, 'm'))
-        && (request.resource.data.semLocal == true || (request.resource.data.distM is number && request.resource.data.distM <= 1000))
+        // localização: obrigatória (ou "sem localização" justificado). Só a ENTRADA tem limite de distância da loja; volta e saída extra podem ser de qualquer lugar.
+        && (request.resource.data.semLocal == true
+            || (request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+                && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+                && request.resource.data.acc is number && request.resource.data.distM is number && request.resource.data.distM >= 0
+                && (request.resource.data.tipo != 'entrada' || request.resource.data.distM <= 1000)))
+        // fotografia dos parâmetros do dia (opcional para aceitar marcações antigas que estavam na fila offline)
+        && (!request.resource.data.keys().hasAny(['regime', 'fimMin', 'limMin', 'almMin'])
+            || (request.resource.data.regime == 2
+                && request.resource.data.fimMin is number && request.resource.data.fimMin >= 900 && request.resource.data.fimMin <= 1320
+                && request.resource.data.limMin is number && request.resource.data.limMin >= request.resource.data.fimMin && request.resource.data.limMin <= 1380
+                && request.resource.data.almMin is number && request.resource.data.almMin >= 0 && request.resource.data.almMin <= 240))
+        && (!('disp' in request.resource.data) || (request.resource.data.disp is string && request.resource.data.disp.size() <= 200))
+        // sequência: volta e saída extra só existem se a entrada do dia existe
+        && (request.resource.data.tipo == 'entrada'
+            || exists(/databases/$(database)/documents/pontos/$(request.auth.uid + '_' + request.resource.data.data + '_entrada')))
         && ((request.resource.data.atrasado != true && request.resource.data.semLocal != true)
             || existsAfter(/databases/$(database)/documents/ponto_just/$(request.auth.uid + '_' + request.resource.data.data + '_' + request.resource.data.tipo))))
         || admin();
-      allow update, delete: if admin();
+      allow update: if admin()
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.data == resource.data.data
+        && request.resource.data.tipo == resource.data.tipo
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hora', 'almocoHm', 'corrigido', 'horaOriginal', 'corrigidoEm', 'corrigidoPor', 'corrigidoPorNome', 'corrJust',
+                                                                              'anulado', 'anuladoEm', 'anuladoPor', 'anuladoPorNome', 'anuladoJust', 'revisao', 'revisadoEm', 'revisadoPor', 'revisaoJust']);
+      allow delete: if false;
     }
 
-    // ponto_just: justificativas (entrada, volta) e pedidos de folga. Id fixo "uid_AAAA-MM-DD_alvo". Folga nasce 'pendente' e só o admin aprova/recusa.
+    // ponto_just: justificativas (entrada, volta, saída extraordinária) e pedidos de folga. Id fixo "uid_AAAA-MM-DD_alvo". Folga nasce 'pendente' e só o admin aprova/recusa.
     match /ponto_just/{id} {
       allow read: if logado() && (resource.data.userId == request.auth.uid || admin());
       allow create: if (logado()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.keys().hasOnly(['userId', 'userNome', 'data', 'alvo', 'motivo', 'texto', 'status', 'criadoEm', 'deviceEm'])
         && request.resource.data.keys().hasAll(['userId', 'userNome', 'data', 'alvo', 'motivo', 'texto', 'status', 'criadoEm'])
-        && request.resource.data.alvo in ['entrada', 'volta', 'folga']
+        && request.resource.data.alvo in ['entrada', 'volta', 'saida_extra', 'folga']
         && request.resource.data.data is string && request.resource.data.data.size() == 10
         && id == request.auth.uid + '_' + request.resource.data.data + '_' + request.resource.data.alvo
         && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0 && request.resource.data.motivo.size() <= 60
@@ -138,10 +160,22 @@ service cloud.firestore {
       allow delete: if (logado() && resource.data.userId == request.auth.uid && resource.data.status == 'pendente') || admin();   // funcionário só cancela folga ainda pendente
     }
 
-    // ponto_config/geral: data de início do controle e lista de feriados. Todos leem; só o admin altera.
+    // ponto_config/geral: início do controle, feriados e parâmetros da jornada (horários, almoço, raio e local da loja). Todos leem; só o admin altera.
     match /ponto_config/{id} {
       allow read: if logado();
       allow write: if admin();
+    }
+
+    // ponto_log: histórico de auditoria das ações do administrador (correções, anulações, revisões, abonos, configuração).
+    // Só o admin lê e cria; ninguém altera nem apaga.
+    match /ponto_log/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['userId', 'userNome', 'data', 'tipo', 'acao', 'antes', 'depois', 'just', 'adminUid', 'adminNome', 'em'])
+        && request.resource.data.keys().hasAll(['acao', 'just', 'adminUid', 'em'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.em == request.time;
+      allow update, delete: if false;
     }
   }
 }

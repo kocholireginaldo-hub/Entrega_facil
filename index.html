@@ -1544,8 +1544,9 @@ function ptRelatorioMes(mes, pontos, just, ctx) {
   const T = {diasUteis: 0, registrados: 0, completas: 0, minTrab: 0, minExtra: 0, faltas: 0, incompletos: 0, atrasos: 0, justificados: 0, folgas: 0, revisoes: 0, semVolta: 0, listaFaltas: [], listaExtras: [], listaOcorr: []};
   const linhas = [];
   for (let d = 1; d <= n; d++) {
-    const iso = `${mes}-${p2(d)}`, dow = dowIso(iso), futuro = iso > ctx.hojeIso, antes = iso < ctx.inicio;
+    const iso = `${mes}-${p2(d)}`, dow = dowIso(iso), futuro = iso > ctx.hojeIso;
     const st = ptStatusDia(iso, pontos, just, ctx), calc = ptDiaCalc(iso, pontos, ctx, just), semExp = dow === 0 || ctx.feriados.has(iso);
+    const antes = iso < ctx.inicio && !calc.temRegistro;      // dia com marcação sempre aparece, mesmo antes do "início do controle"
     const L = {iso, dow, st, calc, futuro, antes, semExp, obs: []};
     if (!futuro && !antes) {
       if (st.folga?.status === "aprovada") { T.folgas++; L.obs.push("Folga aprovada"); }
@@ -2176,7 +2177,8 @@ async function painelPonto(root, base, falha, voltar) {
   let mes = hoje.slice(0, 7), us = [], D = {pontos: [], just: [], pend: [], rev: []}, cfg = {}, sel = hoje, uSel = null, uPdf = "";
   const tela = (html, vt) => { base(html); painelVoltar = vt || voltar; };
   const fer = () => new Set(cfg.feriados || []);
-  const ctxDe = u => ({hojeIso: hoje, agoraMin: brAgora().min, inicio: ptInicioEfetivo(cfg.inicio || hoje, [], criadoMsDe(u)), feriados: fer()});
+  // início do controle: o definido pelo admin; se não houver, o 1º registro do funcionário (ou o dia 1 do mês); nunca antes da criação da conta
+  const ctxDe = u => { const ds = D.pontos.filter(x => x.userId === u.uid).map(x => x.data).sort(); return {hojeIso: hoje, agoraMin: brAgora().min, inicio: ptInicioEfetivo(cfg.inicio || ds[0] || mes + "-01", [], criadoMsDe(u)), feriados: fer()}; };
   const regs = u => ({P: D.pontos.filter(x => x.userId === u.uid), J: D.just.filter(x => x.userId === u.uid)});   // P inclui os anulados (só para histórico)
   const adm = () => ({uid: auth.currentUser.uid, nome: perfil?.nome || "Administrador"});
   const carregar = async () => {
